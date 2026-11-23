@@ -532,264 +532,182 @@ namespace SmartMeterReadingDash.Services
 
                 string query = @"WITH MONTHS AS
                 (
-                    SELECT DISTINCT
-                           TRIM(REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL)) AS READING_MONTH
+                    SELECT DISTINCT TRIM(REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL)) AS READING_MONTH
                     FROM DUAL
                     CONNECT BY REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL) IS NOT NULL
                 ),
-                BILL_RAW AS
-                (
-                    SELECT METERNO, READING_MONTH, BILLMONTH,
-                           MACHINE_ID, SAP_DEPARTMENT, CYCLE
-                    FROM RCMPA.SMART_METER_BILLING_DATA_SEP
-                    WHERE METERNO LIKE '91______'
-                       OR METERNO LIKE '90______'
-                       OR METERNO LIKE 'AL________'
-                       OR METERNO LIKE 'KI________'
-                       OR METERNO LIKE 'RSE%'
-                       OR METERNO LIKE 'RGE%'
-                    UNION ALL
-                    SELECT METERNO, READING_MONTH, BILLMONTH,
-                           MACHINE_ID, SAP_DEPARTMENT, CYCLE
-                    FROM RCMPA.SMART_METER_BILLING_DATA
-                    WHERE METERNO LIKE '91______'
-                       OR METERNO LIKE '90______'
-                       OR METERNO LIKE 'AL________'
-                       OR METERNO LIKE 'KI________'
-                       OR METERNO LIKE 'RSE%'
-                       OR METERNO LIKE 'RGE%'
-                ),
-                BILL_NORMALIZED AS
-                (
-                    SELECT
-                        B.METERNO,
-                        B.READING_MONTH,
-                        B.BILLMONTH,
-                        B.MACHINE_ID,
-                        CASE
-                            WHEN B.SAP_DEPARTMENT = 'MLCC' AND B.CYCLE = '0N'
-                                THEN 'KCC'
-                            WHEN B.CYCLE IN ('KA', 'KC', 'KG')
-                                THEN 'KCC'
-                            WHEN B.SAP_DEPARTMENT IS NULL
-                                THEN 'SLCC'
-                            ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
-                        END AS DEPARTMENT
-                    FROM BILL_RAW B
-                ),
+                 BILL_RAW AS
+                 (
+                     SELECT METERNO, READING_MONTH, BILLMONTH, MACHINE_ID, SAP_DEPARTMENT, CYCLE FROM RCMPA.SMART_METER_BILLING_DATA_SEP
+                     WHERE METERNO LIKE '91______'
+                        OR METERNO LIKE '90______'
+                        OR METERNO LIKE 'AL________'
+                        OR METERNO LIKE 'KI________'
+                        OR METERNO LIKE 'RSE%'
+                        OR METERNO LIKE 'RGE%'
+                     UNION ALL
+                     SELECT METERNO, READING_MONTH, BILLMONTH, MACHINE_ID, SAP_DEPARTMENT, CYCLE FROM RCMPA.SMART_METER_BILLING_DATA
+                     WHERE METERNO LIKE '91______'
+                        OR METERNO LIKE '90______'
+                        OR METERNO LIKE 'AL________'
+                        OR METERNO LIKE 'KI________'
+                        OR METERNO LIKE 'RSE%'
+                        OR METERNO LIKE 'RGE%'
+                 ),
+                 BILL_NORMALIZED AS
+                 (
+                     SELECT B.METERNO, B.READING_MONTH, B.BILLMONTH, B.MACHINE_ID,
+                         CASE
+                             WHEN B.SAP_DEPARTMENT = 'MLCC' AND B.CYCLE = '0N'
+                                 THEN 'KCC'
+                             WHEN B.CYCLE IN ('KA', 'KC', 'KG')
+                                 THEN 'KCC'
+                             WHEN B.SAP_DEPARTMENT IS NULL
+                                 THEN 'SLCC'
+                             ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
+                         END AS DEPARTMENT FROM BILL_RAW B
+                 ),
                 BILL AS
                 (
-                    SELECT B.METERNO, B.READING_MONTH, B.BILLMONTH,
-                           B.MACHINE_ID, B.DEPARTMENT
-                    FROM BILL_NORMALIZED B
-                    WHERE
-                        (:IS_SUPERADMIN = 1 OR B.DEPARTMENT = UPPER(:DEPARTMENT))
+                    SELECT B.METERNO, B.READING_MONTH, B.BILLMONTH, B.MACHINE_ID, B.DEPARTMENT  FROM BILL_NORMALIZED B
+                    WHERE (:IS_SUPERADMIN = 1 OR B.DEPARTMENT = UPPER(:DEPARTMENT))
                         AND
                         (
                             (
                                 B.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
                                 AND EXISTS
                                 (
-                                    SELECT 1
-                                    FROM MONTHS M
-                                    WHERE M.READING_MONTH = B.BILLMONTH
+                                    SELECT 1  FROM MONTHS M WHERE M.READING_MONTH = B.BILLMONTH
                                 )
                             )
                             OR
                             (
-                                B.DEPARTMENT = 'SLCC'
-                                AND EXISTS
+                                B.DEPARTMENT = 'SLCC' AND EXISTS
                                 (
-                                    SELECT 1
-                                    FROM MONTHS M
-                                    WHERE M.READING_MONTH = B.READING_MONTH
+                                    SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = B.READING_MONTH
                                 )
                             )
                         )
                 ),
                 DL_METERS AS
                 (
-                    SELECT
-                        TRIM(METERNO) AS METERNO,
-
+                    SELECT TRIM(METERNO) AS METERNO,
                         MAX(
                             CASE
-                                WHEN MACHINE_ID IS NULL
-                                     OR UPPER(TRIM(MACHINE_ID)) = 'FOTA'
+                                WHEN MACHINE_ID IS NULL OR UPPER(TRIM(MACHINE_ID)) = 'FOTA'
                                 THEN 1
                                 ELSE 0
                             END
                         ) AS IS_HES,
-
                         MAX(
                             CASE
-                                WHEN MACHINE_ID IS NOT NULL
-                                     AND UPPER(TRIM(MACHINE_ID)) <> 'FOTA'
+                                WHEN MACHINE_ID IS NOT NULL AND UPPER(TRIM(MACHINE_ID)) <> 'FOTA'
                                 THEN 1
                                 ELSE 0
                             END
                         ) AS IS_CMRI
-
-                    FROM BILL
-                    GROUP BY TRIM(METERNO)
+                    FROM BILL GROUP BY TRIM(METERNO)
                 ),
-                DL AS
-                (
-                    SELECT
-                        COUNT(CASE WHEN IS_HES = 1 THEN 1 END) AS HES_DOWNLOAD,
-                        COUNT(CASE WHEN IS_CMRI = 1 THEN 1 END) AS CMRI_DOWNLOAD
-                    FROM DL_METERS
-                ),
-                FAILED_BASE AS
-                (
-                    SELECT
-                        L.METERNO,
-                        L.READING_MONTH,
-                        L.BILLMONTH,
-                        CASE
-                            WHEN L.SAP_DEPARTMENT = 'MLCC' AND L.CYCLE = '0N'
-                                THEN 'KCC'
-                            WHEN L.CYCLE IN ('KA', 'KC', 'KG')
-                                THEN 'KCC'
-                            WHEN L.SAP_DEPARTMENT IS NULL
-                                THEN 'SLCC'
-                            ELSE UPPER(TRIM(L.SAP_DEPARTMENT))
-                        END AS DEPARTMENT
-                    FROM RCMPA.SMART_METER_SCHEDULER_LOGS L
-                    WHERE
-                        (
-                               L.METERNO LIKE '91______'
-                            OR L.METERNO LIKE '90______'
-                            OR L.METERNO LIKE 'AL________'
-                            OR L.METERNO LIKE 'KI________'
-                            OR L.METERNO LIKE 'RSE%'
-                            OR L.METERNO LIKE 'RGE%'
-                        )
-                        AND L.MESSAGE NOT LIKE 'Data%'
-                ),
-                FAILED_FILTERED AS
-                (
-                    SELECT F.METERNO, F.READING_MONTH, F.BILLMONTH, F.DEPARTMENT
-                    FROM FAILED_BASE F
-                    WHERE
-                        (:IS_SUPERADMIN = 1 OR F.DEPARTMENT = UPPER(:DEPARTMENT))
-                        AND
-                        (
-                            (
-                                F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
-                                AND EXISTS
-                                (
-                                    SELECT 1
-                                    FROM MONTHS M
-                                    WHERE M.READING_MONTH = F.BILLMONTH
-                                )
-                            )
-                            OR
-                            (
-                                F.DEPARTMENT = 'SLCC'
-                                AND EXISTS
-                                (
-                                    SELECT 1
-                                    FROM MONTHS M
-                                    WHERE M.READING_MONTH = F.READING_MONTH
-                                )
-                            )
-                        )
-                ),
-                FAILED_METERS AS
-                (
-                    SELECT TRIM(F.METERNO) AS METERNO
-                    FROM FAILED_FILTERED F
-                    WHERE F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
-                      AND NOT EXISTS
-                      (
-                          SELECT 1
-                          FROM BILL B
-                          WHERE B.METERNO = F.METERNO
-                            AND B.BILLMONTH = F.BILLMONTH
-                      )
-
-                    UNION
-
-                    SELECT TRIM(F.METERNO) AS METERNO
-                    FROM FAILED_FILTERED F
-                    WHERE F.DEPARTMENT = 'SLCC'
-                      AND NOT EXISTS
-                      (
-                          SELECT 1
-                          FROM BILL B
-                          WHERE B.METERNO = F.METERNO
-                            AND B.READING_MONTH = F.READING_MONTH
-                      )
-                ),
-                FAILED AS
-                (
-                    SELECT COUNT(*) AS HES_FAILED
-                    FROM FAILED_METERS
-                ),
-                FINAL_DATA AS
-                (
-                    SELECT
-                        NVL(D.HES_DOWNLOAD, 0) AS HES_DOWNLOAD,
-                        NVL(D.CMRI_DOWNLOAD, 0) AS CMRI_DOWNLOAD,
-                        NVL(F.HES_FAILED, 0) AS HES_FAILED,
-                        NVL(D.HES_DOWNLOAD, 0)
-                          + NVL(D.CMRI_DOWNLOAD, 0)
-                          + NVL(F.HES_FAILED, 0) AS TOTAL_METERS
-                    FROM DL D
-                    CROSS JOIN FAILED F
-                )
-                SELECT
-                    TOTAL_METERS,
-                    HES_DOWNLOAD,
-                    CMRI_DOWNLOAD,
-                    HES_FAILED,
-
-                    ROUND(
-                        NVL(HES_DOWNLOAD * 100 / NULLIF(TOTAL_METERS, 0), 0),
-                        2
-                    ) AS HES_DOWNLOAD_PERCENTAGE,
-
-                    ROUND(
-                        NVL(CMRI_DOWNLOAD * 100 / NULLIF(TOTAL_METERS, 0), 0),
-                        2
-                    ) AS CMRI_DOWNLOAD_PERCENTAGE,
-
-                    ROUND(
-                        NVL(HES_FAILED * 100 / NULLIF(TOTAL_METERS, 0), 0),
-                        2
-                    ) AS HES_FAILED_PERCENTAGE,
-
-                    ROUND(
-                        NVL(
-                            (HES_DOWNLOAD + CMRI_DOWNLOAD)
-                            * 100 / NULLIF(TOTAL_METERS, 0),
-                            0
-                        ),
-                        2
-                    ) AS TOTAL_DOWNLOAD_PERCENTAGE
-
-                FROM FINAL_DATA";
+                 DL AS
+                 (
+                     SELECT COUNT(CASE WHEN IS_HES = 1 THEN 1 END) AS HES_DOWNLOAD, COUNT(CASE WHEN IS_CMRI = 1 THEN 1 END) AS CMRI_DOWNLOAD
+                     FROM DL_METERS
+                 ),
+                 FAILED_BASE AS
+                 (
+                     SELECT L.METERNO, L.READING_MONTH, L.BILLMONTH,
+                         CASE
+                             WHEN L.SAP_DEPARTMENT = 'MLCC' AND L.CYCLE = '0N'
+                                 THEN 'KCC'
+                             WHEN L.CYCLE IN ('KA', 'KC', 'KG')
+                                 THEN 'KCC'
+                             WHEN L.SAP_DEPARTMENT IS NULL
+                                 THEN 'SLCC'
+                             ELSE UPPER(TRIM(L.SAP_DEPARTMENT))
+                         END AS DEPARTMENT FROM RCMPA.SMART_METER_SCHEDULER_LOGS L
+                     WHERE
+                         (
+                                L.METERNO LIKE '91______'
+                             OR L.METERNO LIKE '90______'
+                             OR L.METERNO LIKE 'AL________'
+                             OR L.METERNO LIKE 'KI________'
+                             OR L.METERNO LIKE 'RSE%'
+                             OR L.METERNO LIKE 'RGE%'
+                         )
+                         AND L.MESSAGE NOT LIKE 'Data%'
+                 ),
+                 FAILED_FILTERED AS
+                 (
+                     SELECT F.METERNO, F.READING_MONTH, F.BILLMONTH, F.DEPARTMENT FROM FAILED_BASE F
+                     WHERE (:IS_SUPERADMIN = 1 OR F.DEPARTMENT = UPPER(:DEPARTMENT))
+                         AND
+                         (
+                             (
+                                 F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC') AND EXISTS
+                                 (
+                                     SELECT 1  FROM MONTHS M  WHERE M.READING_MONTH = F.BILLMONTH
+                                 )
+                             )
+                             OR
+                             (
+                                 F.DEPARTMENT = 'SLCC' AND EXISTS
+                                 (
+                                     SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = F.READING_MONTH
+                                 )
+                             )
+                         )
+                 ),
+                 FAILED_METERS AS
+                 (
+                     SELECT TRIM(F.METERNO) AS METERNO FROM FAILED_FILTERED F WHERE F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
+                       AND NOT EXISTS
+                       (
+                           SELECT 1 FROM BILL B WHERE B.METERNO = F.METERNO AND B.BILLMONTH = F.BILLMONTH
+                       )
+                     UNION
+                     SELECT TRIM(F.METERNO) AS METERNO FROM FAILED_FILTERED F WHERE F.DEPARTMENT = 'SLCC'
+                       AND NOT EXISTS
+                       (
+                           SELECT 1 FROM BILL B WHERE B.METERNO = F.METERNO AND B.READING_MONTH = F.READING_MONTH
+                       )
+                 ),
+                 FAILED AS
+                 (
+                     SELECT COUNT(*) AS HES_FAILED FROM FAILED_METERS
+                 ),
+                 FINAL_DATA AS
+                 (
+                     SELECT NVL(D.HES_DOWNLOAD, 0) AS HES_DOWNLOAD, NVL(D.CMRI_DOWNLOAD, 0) AS CMRI_DOWNLOAD, NVL(F.HES_FAILED, 0) AS HES_FAILED,
+                     NVL(D.HES_DOWNLOAD, 0) + NVL(D.CMRI_DOWNLOAD, 0) + NVL(F.HES_FAILED, 0) AS TOTAL_METERS FROM DL D CROSS JOIN FAILED F
+                 )
+                 SELECT TOTAL_METERS, HES_DOWNLOAD, CMRI_DOWNLOAD, HES_FAILED,
+                     ROUND(
+                         NVL(HES_DOWNLOAD * 100 / NULLIF(TOTAL_METERS, 0), 0), 2
+                     ) AS HES_DOWNLOAD_PERCENTAGE,
+                     ROUND(
+                         NVL(CMRI_DOWNLOAD * 100 / NULLIF(TOTAL_METERS, 0), 0), 2
+                     ) AS CMRI_DOWNLOAD_PERCENTAGE,
+                     ROUND(
+                         NVL(HES_FAILED * 100 / NULLIF(TOTAL_METERS, 0), 0),2
+                     ) AS HES_FAILED_PERCENTAGE,
+                     ROUND(
+                         NVL(
+                             (HES_DOWNLOAD + CMRI_DOWNLOAD)
+                             * 100 / NULLIF(TOTAL_METERS, 0),
+                             0
+                         ),  2
+                     ) AS TOTAL_DOWNLOAD_PERCENTAGE
+                 FROM FINAL_DATA";
 
                 using (OracleCommand cmd = new OracleCommand(query, con))
                 {
                     cmd.BindByName = true;
 
-                    cmd.Parameters.Add(
-                        "READING_MONTH",
-                        OracleDbType.Varchar2
-                    ).Value = ReadingMonth;
+                    cmd.Parameters.Add( "READING_MONTH", OracleDbType.Varchar2 ).Value = ReadingMonth;
 
-                    cmd.Parameters.Add(
-                        "IS_SUPERADMIN",
-                        OracleDbType.Int32
-                    ).Value = scope != null && scope.IsSuperAdmin ? 1 : 0;
+                    cmd.Parameters.Add( "IS_SUPERADMIN", OracleDbType.Int32).Value = scope != null && scope.IsSuperAdmin ? 1 : 0;
 
-                    cmd.Parameters.Add(
-                        "DEPARTMENT",
-                        OracleDbType.Varchar2
-                    ).Value =
-                        scope == null || string.IsNullOrWhiteSpace(scope.Department)
+                    cmd.Parameters.Add( "DEPARTMENT", OracleDbType.Varchar2  ).Value = scope == null || string.IsNullOrWhiteSpace(scope.Department)
                             ? string.Empty
                             : scope.Department.Trim().ToUpperInvariant();
 
@@ -797,43 +715,35 @@ namespace SmartMeterReadingDash.Services
                     {
                         if (dr.Read())
                         {
-                            Summary.totalMetersCount =
-                                dr["TOTAL_METERS"] == DBNull.Value
+                            Summary.totalMetersCount =  dr["TOTAL_METERS"] == DBNull.Value
                                     ? 0
                                     : Convert.ToInt32(dr["TOTAL_METERS"]);
 
-                            Summary.hesDownloadCount =
-                                dr["HES_DOWNLOAD"] == DBNull.Value
+                            Summary.hesDownloadCount = dr["HES_DOWNLOAD"] == DBNull.Value
                                     ? 0
                                     : Convert.ToInt32(dr["HES_DOWNLOAD"]);
 
-                            Summary.cmriDownloadCount =
-                                dr["CMRI_DOWNLOAD"] == DBNull.Value
+                            Summary.cmriDownloadCount =  dr["CMRI_DOWNLOAD"] == DBNull.Value
                                     ? 0
                                     : Convert.ToInt32(dr["CMRI_DOWNLOAD"]);
 
-                            Summary.manualForwardinCount =
-                                dr["HES_FAILED"] == DBNull.Value
+                            Summary.manualForwardinCount = dr["HES_FAILED"] == DBNull.Value
                                     ? 0
                                     : Convert.ToInt32(dr["HES_FAILED"]);
 
-                            Summary.hesDownloadPercentage =
-                                dr["HES_DOWNLOAD_PERCENTAGE"] == DBNull.Value
+                            Summary.hesDownloadPercentage = dr["HES_DOWNLOAD_PERCENTAGE"] == DBNull.Value
                                     ? 0
                                     : Convert.ToDecimal(dr["HES_DOWNLOAD_PERCENTAGE"]);
 
-                            Summary.cmriDownloadPercentage =
-                                dr["CMRI_DOWNLOAD_PERCENTAGE"] == DBNull.Value
+                            Summary.cmriDownloadPercentage = dr["CMRI_DOWNLOAD_PERCENTAGE"] == DBNull.Value
                                     ? 0
                                     : Convert.ToDecimal(dr["CMRI_DOWNLOAD_PERCENTAGE"]);
 
-                            Summary.hesFailedPercentage =
-                                dr["HES_FAILED_PERCENTAGE"] == DBNull.Value
+                            Summary.hesFailedPercentage =  dr["HES_FAILED_PERCENTAGE"] == DBNull.Value
                                     ? 0
                                     : Convert.ToDecimal(dr["HES_FAILED_PERCENTAGE"]);
 
-                            Summary.totalDownloadPercentage =
-                                dr["TOTAL_DOWNLOAD_PERCENTAGE"] == DBNull.Value
+                            Summary.totalDownloadPercentage = dr["TOTAL_DOWNLOAD_PERCENTAGE"] == DBNull.Value
                                     ? 0
                                     : Convert.ToDecimal(dr["TOTAL_DOWNLOAD_PERCENTAGE"]);
                         }
@@ -3020,248 +2930,248 @@ namespace SmartMeterReadingDash.Services
             {
                 con.Open();
                 string query = @" WITH BILLING_BASE AS
- (
-     SELECT /*+ MATERIALIZE */ B.CONS_REF, TRIM(B.METERNO) AS METERNO,  B.CYCLE, B.BILLMONTH,  B.READING_MONTH, B.READING_DATE, B.KWH, B.KVAH,
-         CASE
-             WHEN B.SAP_DEPARTMENT = 'MLCC'
-                  AND B.CYCLE = '0N'
-                 THEN 'KCC'
+                 (
+                     SELECT /*+ MATERIALIZE */ B.CONS_REF, TRIM(B.METERNO) AS METERNO,  B.CYCLE, B.BILLMONTH,  B.READING_MONTH, B.READING_DATE, B.KWH, B.KVAH,
+                         CASE
+                             WHEN B.SAP_DEPARTMENT = 'MLCC'
+                                  AND B.CYCLE = '0N'
+                                 THEN 'KCC'
 
-             WHEN B.CYCLE IN ('KA', 'KC', 'KG')
-                 THEN 'KCC'
+                             WHEN B.CYCLE IN ('KA', 'KC', 'KG')
+                                 THEN 'KCC'
 
-             WHEN B.SAP_DEPARTMENT IS NULL
-                 THEN 'SLCC'
+                             WHEN B.SAP_DEPARTMENT IS NULL
+                                 THEN 'SLCC'
 
-             ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
-         END AS DISPLAY_DEPARTMENT
-     FROM RCMPA.SMART_METER_BILLING_DATA B WHERE B.BILLMONTH = :BILLMONTH
-       AND B.MACHINE_ID IS NOT NULL AND UPPER(TRIM(B.MACHINE_ID)) <> 'FOTA' AND B.METERNO IS NOT NULL
- ),
- BILLING_FILTERED AS
- (
-     SELECT * FROM BILLING_BASE WHERE :IS_SUPERADMIN = 1  OR DISPLAY_DEPARTMENT = UPPER(TRIM(:DEPARTMENT))
- ),
+                             ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
+                         END AS DISPLAY_DEPARTMENT
+                     FROM RCMPA.SMART_METER_BILLING_DATA B WHERE B.BILLMONTH = :BILLMONTH
+                       AND B.MACHINE_ID IS NOT NULL AND UPPER(TRIM(B.MACHINE_ID)) <> 'FOTA' AND B.METERNO IS NOT NULL
+                 ),
+                 BILLING_FILTERED AS
+                 (
+                     SELECT * FROM BILLING_BASE WHERE :IS_SUPERADMIN = 1  OR DISPLAY_DEPARTMENT = UPPER(TRIM(:DEPARTMENT))
+                 ),
 
- BILLING_METERS AS
- (
-     SELECT /*+ MATERIALIZE */  DISTINCT METERNO FROM BILLING_FILTERED
- ),
- FORMY_ALL AS
- (
-     SELECT /*+ NO_MERGE */  F.METERNO,  F.CONS_REF,
-         F.SAP_DIVISION,
-         F.SAP_SEQ_NO,
-         F.ADD1,
-         F.ADD2,
-         F.ADD3,
-         F.LAND_MARK,
-         F.FATHER_NAME,
-         F.READING_MONTH,
-         1 AS SOURCE_PRIORITY
-     FROM RCMPA.SAP_FORMY F
-     WHERE EXISTS
-     (
-         SELECT 1 FROM BILLING_METERS B WHERE B.METERNO = F.METERNO
-     )
-     UNION ALL
-     SELECT /*+ NO_MERGE */
-         F.METERNO,
-         F.CONS_REF,
-         F.SAP_DIVISION,
-         F.SAP_SEQ_NO,
-         F.ADD1,
-         F.ADD2,
-         F.ADD3,
-         F.LAND_MARK,
-         F.FATHER_NAME,
-         F.READING_MONTH,
-         2 AS SOURCE_PRIORITY
-     FROM RCMPA.SAP_SLCC_FORMY F
-     WHERE EXISTS
-     (
-         SELECT 1  FROM BILLING_METERS B WHERE B.METERNO = F.METERNO
-     )
- ),
+                 BILLING_METERS AS
+                 (
+                     SELECT /*+ MATERIALIZE */  DISTINCT METERNO FROM BILLING_FILTERED
+                 ),
+                 FORMY_ALL AS
+                 (
+                     SELECT /*+ NO_MERGE */  F.METERNO,  F.CONS_REF,
+                         F.SAP_DIVISION,
+                         F.SAP_SEQ_NO,
+                         F.ADD1,
+                         F.ADD2,
+                         F.ADD3,
+                         F.LAND_MARK,
+                         F.FATHER_NAME,
+                         F.READING_MONTH,
+                         1 AS SOURCE_PRIORITY
+                     FROM RCMPA.SAP_FORMY F
+                     WHERE EXISTS
+                     (
+                         SELECT 1 FROM BILLING_METERS B WHERE B.METERNO = F.METERNO
+                     )
+                     UNION ALL
+                     SELECT /*+ NO_MERGE */
+                         F.METERNO,
+                         F.CONS_REF,
+                         F.SAP_DIVISION,
+                         F.SAP_SEQ_NO,
+                         F.ADD1,
+                         F.ADD2,
+                         F.ADD3,
+                         F.LAND_MARK,
+                         F.FATHER_NAME,
+                         F.READING_MONTH,
+                         2 AS SOURCE_PRIORITY
+                     FROM RCMPA.SAP_SLCC_FORMY F
+                     WHERE EXISTS
+                     (
+                         SELECT 1  FROM BILLING_METERS B WHERE B.METERNO = F.METERNO
+                     )
+                 ),
 
- FORMY_DATA AS
- (
-     SELECT
-         METERNO,
-         MAX(CONS_REF) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,  SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS CONS_REF,
+                 FORMY_DATA AS
+                 (
+                     SELECT
+                         METERNO,
+                         MAX(CONS_REF) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,  SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS CONS_REF,
 
-         MAX(SAP_DIVISION) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS SAP_DIVISION,
+                         MAX(SAP_DIVISION) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS SAP_DIVISION,
 
-         MAX(SAP_SEQ_NO) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS SAP_SEQ_NO,
+                         MAX(SAP_SEQ_NO) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS SAP_SEQ_NO,
 
-         MAX(ADD1) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS ADD1,
+                         MAX(ADD1) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS ADD1,
 
-         MAX(ADD2) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS ADD2,
+                         MAX(ADD2) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS ADD2,
 
-         MAX(ADD3) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS ADD3,
+                         MAX(ADD3) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS ADD3,
 
-         MAX(LAND_MARK) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS LAND_MARK,
+                         MAX(LAND_MARK) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS LAND_MARK,
 
-         MAX(FATHER_NAME) KEEP
-         (
-             DENSE_RANK FIRST ORDER BY
-                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
-                 SOURCE_PRIORITY,
-                 READING_MONTH DESC NULLS LAST
-         ) AS FATHER_NAME
+                         MAX(FATHER_NAME) KEEP
+                         (
+                             DENSE_RANK FIRST ORDER BY
+                                 CASE WHEN READING_MONTH = :BILLMONTH THEN 0 ELSE 1 END,
+                                 SOURCE_PRIORITY,
+                                 READING_MONTH DESC NULLS LAST
+                         ) AS FATHER_NAME
 
-     FROM FORMY_ALL
+                     FROM FORMY_ALL
 
-     GROUP BY METERNO
- )
+                     GROUP BY METERNO
+                 )
 
- SELECT /*+ PARALLEL(4) */
+                 SELECT /*+ PARALLEL(4) */
 
-     COALESCE
-     (
-         NULLIF(TRIM(F.CONS_REF), ''),
-         NULLIF(TRIM(B.CONS_REF), '')
-     ) AS CONS_REF,
+                     COALESCE
+                     (
+                         NULLIF(TRIM(F.CONS_REF), ''),
+                         NULLIF(TRIM(B.CONS_REF), '')
+                     ) AS CONS_REF,
 
-     B.METERNO AS METERNO,
+                     B.METERNO AS METERNO,
 
-     B.DISPLAY_DEPARTMENT AS SAP_DEPARTMENT,
+                     B.DISPLAY_DEPARTMENT AS SAP_DEPARTMENT,
 
-     B.CYCLE AS CYCLE,
+                     B.CYCLE AS CYCLE,
 
-     B.READING_DATE AS READING_DATE,
+                     B.READING_DATE AS READING_DATE,
 
-     B.KWH AS KWH,
+                     B.KWH AS KWH,
 
-     B.KVAH AS KVAH,
+                     B.KVAH AS KVAH,
 
-     F.SAP_DIVISION AS SAP_DIVISION,
+                     F.SAP_DIVISION AS SAP_DIVISION,
 
-     F.SAP_SEQ_NO AS SAP_SEQ_NO,
+                     F.SAP_SEQ_NO AS SAP_SEQ_NO,
 
-     RTRIM
-     (
-         NVL(TRIM(F.ADD1), '') ||
+                     RTRIM
+                     (
+                         NVL(TRIM(F.ADD1), '') ||
 
-         CASE
-             WHEN TRIM(F.ADD2) IS NOT NULL
-                 THEN ', ' || TRIM(F.ADD2)
-             ELSE ''
-         END ||
+                         CASE
+                             WHEN TRIM(F.ADD2) IS NOT NULL
+                                 THEN ', ' || TRIM(F.ADD2)
+                             ELSE ''
+                         END ||
 
-         CASE
-             WHEN TRIM(F.ADD3) IS NOT NULL
-                 THEN ', ' || TRIM(F.ADD3)
-             ELSE ''
-         END ||
+                         CASE
+                             WHEN TRIM(F.ADD3) IS NOT NULL
+                                 THEN ', ' || TRIM(F.ADD3)
+                             ELSE ''
+                         END ||
 
-         CASE
-             WHEN TRIM(F.LAND_MARK) IS NOT NULL
-                 THEN ', ' || TRIM(F.LAND_MARK)
-             ELSE ''
-         END ||
+                         CASE
+                             WHEN TRIM(F.LAND_MARK) IS NOT NULL
+                                 THEN ', ' || TRIM(F.LAND_MARK)
+                             ELSE ''
+                         END ||
 
-         CASE
-             WHEN TRIM(F.FATHER_NAME) IS NOT NULL
-                 THEN ', ' || TRIM(F.FATHER_NAME)
-             ELSE ''
-         END,
+                         CASE
+                             WHEN TRIM(F.FATHER_NAME) IS NOT NULL
+                                 THEN ', ' || TRIM(F.FATHER_NAME)
+                             ELSE ''
+                         END,
 
-         ', '
-     ) AS ADDRESS,
+                         ', '
+                     ) AS ADDRESS,
 
-     CASE
-         WHEN SUBSTR(B.METERNO, 1, 2) IN ('90', 'AL')
-             THEN 'ALLIED'
+                     CASE
+                         WHEN SUBSTR(B.METERNO, 1, 2) IN ('90', 'AL')
+                             THEN 'ALLIED'
 
-         WHEN SUBSTR(B.METERNO, 1, 2) IN ('91', 'KI')
-             THEN 'KIMBAL'
+                         WHEN SUBSTR(B.METERNO, 1, 2) IN ('91', 'KI')
+                             THEN 'KIMBAL'
 
-         WHEN B.METERNO LIKE 'RSE%'
-             THEN 'SECURE'
+                         WHEN B.METERNO LIKE 'RSE%'
+                             THEN 'SECURE'
           
-         WHEN B.METERNO LIKE 'RGE%'
-            THEN 'GENUS'
+                         WHEN B.METERNO LIKE 'RGE%'
+                            THEN 'GENUS'
 
-         ELSE 'UNKNOWN'
-     END AS METER_TYPE,
+                         ELSE 'UNKNOWN'
+                     END AS METER_TYPE,
 
-     CASE
-         WHEN SUBSTR(B.METERNO, 1, 4) IN
-         (
-             'AL91',
-             'KI91',
-             '9150',
-             '9008',
-             '9027'
-         )
-             THEN '1PH'
+                     CASE
+                         WHEN SUBSTR(B.METERNO, 1, 4) IN
+                         (
+                             'AL91',
+                             'KI91',
+                             '9150',
+                             '9008',
+                             '9027'
+                         )
+                             THEN '1PH'
 
-         WHEN SUBSTR(B.METERNO, 1, 4) IN
-         (
-             'AL90',
-             'KI90',
-             '9026',
-             'RSE7',
-             'RGE5'
-         )
-             THEN '3PH'
+                         WHEN SUBSTR(B.METERNO, 1, 4) IN
+                         (
+                             'AL90',
+                             'KI90',
+                             '9026',
+                             'RSE7',
+                             'RGE5'
+                         )
+                             THEN '3PH'
 
-         ELSE 'UNKNOWN'
-     END AS PHASE_TYPE
+                         ELSE 'UNKNOWN'
+                     END AS PHASE_TYPE
 
- FROM BILLING_FILTERED B
+                 FROM BILLING_FILTERED B
 
- LEFT JOIN FORMY_DATA F
-     ON F.METERNO = B.METERNO
+                 LEFT JOIN FORMY_DATA F
+                     ON F.METERNO = B.METERNO
 
- ORDER BY
-     B.DISPLAY_DEPARTMENT,
-     B.CYCLE,
-     F.SAP_DIVISION,
-     F.SAP_SEQ_NO,
-     B.METERNO ";
+                 ORDER BY
+                     B.DISPLAY_DEPARTMENT,
+                     B.CYCLE,
+                     F.SAP_DIVISION,
+                     F.SAP_SEQ_NO,
+                     B.METERNO ";
 
                 using(OracleCommand cmd = new OracleCommand(query,con))
                 {

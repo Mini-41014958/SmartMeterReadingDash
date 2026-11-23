@@ -58,8 +58,7 @@ namespace SmartMeterReadingDash.Services
 
                 if (!showBrpl)
                 {
-                    throw new UnauthorizedAccessException(
-                        $"Invalid company scope for BRPL report: {company}");
+                    throw new UnauthorizedAccessException( $"Invalid company scope for BRPL report: {company}");
                 }
 
                 TotalMeterSummary? meterSummary = null;
@@ -112,6 +111,7 @@ namespace SmartMeterReadingDash.Services
                     CreateBrplFailedSheet(workbook, brplFailed ?? new List<MeterDownloadDetailedSummary>());
                     CreateCmriDownloadSheet(workbook, cmriDownloads ?? new List<CMRIDownload>());
                     CreateMeterMakeCycleSummarySheet( workbook, brplDownloaded ?? new List<HesDownloadMeter>(),  brplFailed ?? new List<MeterDownloadDetailedSummary>());
+                    CreateCmriSummarySheet( workbook, cmriDownloads ?? new List<CMRIDownload>());
                 }
 
 
@@ -292,26 +292,18 @@ namespace SmartMeterReadingDash.Services
             int totalFailed = brplFailed;
 
             // HES download percentage
-            double downloadRate = totalMeters > 0
-                ? (double)totalDownloaded / totalMeters
-                : 0;
+            double downloadRate = totalMeters > 0 ? (double)totalDownloaded / totalMeters : 0;
 
             // Failure percentage
-            double failureRate = totalMeters > 0
-                ? (double)totalFailed / totalMeters
-                : 0;
+            double failureRate = totalMeters > 0 ? (double)totalFailed / totalMeters : 0;
 
             // CMRI record count
-            double cmriDownloadRate = totalMeters > 0
-                ? (double)totalCmriRecords / totalMeters
-                : 0;
+            double cmriDownloadRate = totalMeters > 0 ? (double)totalCmriRecords / totalMeters : 0;
 
             // Combined CMRI + HES download percentage
             int totalCombinedDownloaded = totalCmriRecords + totalDownloaded;
 
-            double totalDownloadRate = totalMeters > 0
-                ? (double)totalCombinedDownloaded / totalMeters
-                : 0;
+            double totalDownloadRate = totalMeters > 0 ? (double)totalCombinedDownloaded / totalMeters : 0;
 
             WriteDashboardBanner(ws, 7, "READING OVERVIEW – BRPL", Palette.Navy, Palette.White);
 
@@ -371,8 +363,7 @@ namespace SmartMeterReadingDash.Services
             {
                 int total = item.HesDownload + item.Failed;
 
-                ws.Cell(brplDeptRow, 2).Value =
-                    string.IsNullOrWhiteSpace(item.Department)
+                ws.Cell(brplDeptRow, 2).Value = string.IsNullOrWhiteSpace(item.Department)
                         ? "Unassigned"
                         : item.Department;
 
@@ -391,13 +382,11 @@ namespace SmartMeterReadingDash.Services
                 // as the denominator, matching the existing department rate.
                 ws.Cell(brplDeptRow, 5).Value = departmentCmriCount;
 
-                ws.Cell(brplDeptRow, 6).Value =
-                    totalMeters > 0
+                ws.Cell(brplDeptRow, 6).Value = totalMeters > 0
                         ? (double)departmentCmriCount / totalMeters
                         : 0;
 
-                ws.Cell(brplDeptRow, 7).Value =
-                    total > 0
+                ws.Cell(brplDeptRow, 7).Value =  total > 0
                         ? (double)item.HesDownload / total
                         : 0;
 
@@ -405,10 +394,7 @@ namespace SmartMeterReadingDash.Services
             }
 
             // Include CMRI-only departments too, even when they have no HES summary row.
-            var existingDepartmentNames = new HashSet<string>(brplDepartment.Select(x => string.IsNullOrWhiteSpace(x.Department)
-                    ? "Unassigned"
-                    : x.Department.Trim()),
-                StringComparer.OrdinalIgnoreCase);
+            var existingDepartmentNames = new HashSet<string>(brplDepartment.Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned"  : x.Department.Trim()), StringComparer.OrdinalIgnoreCase);
 
             foreach (var cmriDepartment in cmriCountsByDepartment.OrderBy(x => x.Key))
             {
@@ -450,8 +436,7 @@ namespace SmartMeterReadingDash.Services
                         : item.FeilureReason;
 
                 ws.Cell(brplFailureRow, 11).Value = count;
-                ws.Cell(brplFailureRow, 12).Value =
-                    brplFailureTotal > 0
+                ws.Cell(brplFailureRow, 12).Value = brplFailureTotal > 0
                         ? (double)count / brplFailureTotal
                         : 0;
 
@@ -540,7 +525,7 @@ namespace SmartMeterReadingDash.Services
 
             ws.Range( footerRow, 2, footerRow, 13).Merge();
 
-            ws.Cell( footerRow, 2).Value = "MANAGEMENT SUMMARY – BRPL  |  " +  $"{totalDownloaded:#,##0} of " + $"{totalMeters:#,##0} meters successfully downloaded " +
+            ws.Cell( footerRow, 2).Value = "MANAGEMENT SUMMARY – BRPL  |  " +  $"{totalDownloaded:#,##0} of " + $"{totalMeters:#,##0} meters successfully downloaded " + 
                 $"({downloadRate:0.0%})  |  " +  $"{totalFailed:#,##0} failed " +  $"({failureRate:0.0%}).";
 
             var footer =  ws.Range( footerRow, 2, footerRow, 13);
@@ -596,30 +581,19 @@ namespace SmartMeterReadingDash.Services
         }
 
 
-        private void CreateMeterMakeCycleSummarySheet(
-            XLWorkbook workbook,
-            List<HesDownloadMeter> downloadedData,
-            List<MeterDownloadDetailedSummary> failedData)
+        private void CreateMeterMakeCycleSummarySheet( XLWorkbook workbook, List<HesDownloadMeter> downloadedData, List<MeterDownloadDetailedSummary> failedData)
         {
-            var ws = workbook.Worksheets.Add("Summary");
+            var ws = workbook.Worksheets.Add("HES Summary");
 
             ws.TabColor = Palette.Orange;
             ws.ShowGridLines = false;
 
             var downloadedRecords = downloadedData
-                .Select(x => (
-                    Department: x.SapDepartment,
-                    MeterMake: x.MeterType,
-                    Cycle: x.Cycle
-                ))
+                .Select(x => ( Department: x.SapDepartment, MeterMake: x.MeterType,  Cycle: x.Cycle))
                 .ToList();
 
             var failedRecords = failedData
-                .Select(x => (
-                    Department: x.SapDepartment,
-                    MeterMake: x.MeterType,
-                    Cycle: x.Cycle
-                ))
+                .Select(x => ( Department: x.SapDepartment,  MeterMake: x.MeterType,  Cycle: x.Cycle ))
                 .ToList();
 
             // =========================================================
@@ -627,11 +601,8 @@ namespace SmartMeterReadingDash.Services
             // =========================================================
 
             var departments = downloadedRecords
-                .Select(x => string.IsNullOrWhiteSpace(x.Department)
-                    ? "Unassigned" : x.Department.Trim())
-                .Concat(failedRecords.Select(x =>
-                    string.IsNullOrWhiteSpace(x.Department)
-                        ? "Unassigned" : x.Department.Trim()))
+                .Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim())
+                .Concat(failedRecords.Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim()))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -642,24 +613,14 @@ namespace SmartMeterReadingDash.Services
             foreach (var department in departments)
             {
                 int downloadCycles = downloadedRecords
-                    .Where(x => string.Equals(
-                        string.IsNullOrWhiteSpace(x.Department)
-                            ? "Unassigned" : x.Department.Trim(),
-                        department,
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle)
-                        ? "Unassigned" : x.Cycle.Trim())
+                    .Where(x => string.Equals( string.IsNullOrWhiteSpace(x.Department)  ? "Unassigned" : x.Department.Trim(),department, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count();
 
                 int failedCycles = failedRecords
-                    .Where(x => string.Equals(
-                        string.IsNullOrWhiteSpace(x.Department)
-                            ? "Unassigned" : x.Department.Trim(),
-                        department,
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle)
-                        ? "Unassigned" : x.Cycle.Trim())
+                    .Where(x => string.Equals( string.IsNullOrWhiteSpace(x.Department)  ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count();
 
@@ -685,8 +646,7 @@ namespace SmartMeterReadingDash.Services
 
             ws.Range(2, 2, 3, maxLastColumn).Merge();
 
-            ws.Cell(2, 2).Value =
-                "SMART METER READING - COMPLETE SUMMARY";
+            ws.Cell(2, 2).Value = "SMART METER READING - COMPLETE HES SUMMARY";
 
             var title = ws.Range(2, 2, 3, maxLastColumn);
 
@@ -695,11 +655,9 @@ namespace SmartMeterReadingDash.Services
             title.Style.Font.Bold = true;
             title.Style.Font.FontSize = 16;
 
-            title.Style.Alignment.Horizontal =
-                XLAlignmentHorizontalValues.Left;
+            title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
 
-            title.Style.Alignment.Vertical =
-                XLAlignmentVerticalValues.Center;
+            title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             title.Style.Alignment.Indent = 1;
 
@@ -708,11 +666,9 @@ namespace SmartMeterReadingDash.Services
 
             ws.Range(4, 2, 4, maxLastColumn).Merge();
 
-            ws.Cell(4, 2).Value =
-                $"GENERATED: {DateTime.Now:dd MMM yyyy HH:mm}";
+            ws.Cell(4, 2).Value = $"GENERATED: {DateTime.Now:dd MMM yyyy HH:mm}";
 
-            ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontColor =
-                Palette.Grey;
+            ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontColor = Palette.Grey;
 
             ws.Range(4, 2, 4, maxLastColumn).Style.Font.Italic = true;
             ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontSize = 9;
@@ -726,37 +682,18 @@ namespace SmartMeterReadingDash.Services
             foreach (var department in departments)
             {
                 var departmentDownloaded = downloadedRecords
-                    .Where(x => string.Equals(
-                        string.IsNullOrWhiteSpace(x.Department)
-                            ? "Unassigned" : x.Department.Trim(),
-                        department,
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(x => (
-                        Department: x.Department,
-                        MeterMake: x.MeterMake,
-                        Cycle: x.Cycle
-                    ))
+                    .Where(x => string.Equals( string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => ( Department: x.Department, MeterMake: x.MeterMake, Cycle: x.Cycle ))
                     .ToList();
 
                 var departmentFailed = failedRecords
-                    .Where(x => string.Equals(
-                        string.IsNullOrWhiteSpace(x.Department)
-                            ? "Unassigned" : x.Department.Trim(),
-                        department,
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(x => (
-                        Department: x.Department,
-                        MeterMake: x.MeterMake,
-                        Cycle: x.Cycle
-                    ))
+                    .Where(x => string.Equals( string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => (  Department: x.Department,  MeterMake: x.MeterMake, Cycle: x.Cycle ))
                     .ToList();
 
                 // Calculate downloaded table position.
-                int downloadCycles = Math.Max(
-                    1,
-                    departmentDownloaded
-                        .Select(x => string.IsNullOrWhiteSpace(x.Cycle)
-                            ? "Unassigned" : x.Cycle.Trim())
+                int downloadCycles = Math.Max( 1, departmentDownloaded
+                        .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .Count()
                 );
@@ -767,34 +704,13 @@ namespace SmartMeterReadingDash.Services
                 int failedStartColumn = downloadLastColumn + 2;
 
                 // LEFT: DOWNLOADED
-                int downloadedEndRow = WriteDepartmentWiseCycleTable(
-                    ws,
-                    currentRow,
-                    2,
-                    department,
-                    "HES DOWNLOADED",
-                    departmentDownloaded,
-                    Palette.Green,
-                    Palette.LightGreen
-                );
+                int downloadedEndRow = WriteDepartmentWiseCycleTable( ws,currentRow, 2, department,"HES DOWNLOADED", departmentDownloaded, Palette.Green,  Palette.LightGreen);
 
                 // RIGHT: FAILED
-                int failedEndRow = WriteDepartmentWiseCycleTable(
-                    ws,
-                    currentRow,
-                    failedStartColumn,
-                    department,
-                    "HES FAILED",
-                    departmentFailed,
-                    Palette.Red,
-                    Palette.LightRed
-                );
+                int failedEndRow = WriteDepartmentWiseCycleTable( ws, currentRow, failedStartColumn, department, "HES FAILED", departmentFailed, Palette.Red, Palette.LightRed);
 
                 // Move to next department after the taller table.
-                currentRow = Math.Max(
-                    downloadedEndRow,
-                    failedEndRow
-                ) + 3;
+                currentRow = Math.Max(downloadedEndRow, failedEndRow ) + 3;
             }
 
             // =========================================================
@@ -807,8 +723,7 @@ namespace SmartMeterReadingDash.Services
             {
                 usedRange.Style.Font.FontName = BodyFont;
 
-                usedRange.Style.Alignment.Vertical =
-                    XLAlignmentVerticalValues.Center;
+                usedRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             }
 
             ws.SheetView.FreezeRows(4);
@@ -819,27 +734,17 @@ namespace SmartMeterReadingDash.Services
         // DEPARTMENT-WISE DOWNLOADED / FAILED TABLE
         // =============================================================
 
-        private static int WriteDepartmentWiseCycleTable(
-            IXLWorksheet ws,
-            int startRow,
-            int firstColumn,
-            string department,
-            string sectionTitle,
-            IEnumerable<(string? Department, string? MeterMake, string? Cycle)> sourceData,
-            XLColor accentColor,
-            XLColor lightColor)
+        private static int WriteDepartmentWiseCycleTable(IXLWorksheet ws,int startRow, int firstColumn, string department, string sectionTitle,
+            IEnumerable<(string? Department, string? MeterMake, string? Cycle)> sourceData, XLColor accentColor, XLColor lightColor)
         {
             var records = sourceData
                 .Select(x => new
                 {
-                    Department = string.IsNullOrWhiteSpace(x.Department)
-                        ? "Unassigned" : x.Department.Trim(),
+                    Department = string.IsNullOrWhiteSpace(x.Department)  ? "Unassigned" : x.Department.Trim(),
 
-                    MeterMake = string.IsNullOrWhiteSpace(x.MeterMake)
-                        ? "Unassigned" : x.MeterMake.Trim(),
+                    MeterMake = string.IsNullOrWhiteSpace(x.MeterMake) ? "Unassigned" : x.MeterMake.Trim(),
 
-                    Cycle = string.IsNullOrWhiteSpace(x.Cycle)
-                        ? "Unassigned" : x.Cycle.Trim()
+                    Cycle = string.IsNullOrWhiteSpace(x.Cycle)  ? "Unassigned" : x.Cycle.Trim()
                 })
                 .ToList();
 
@@ -865,36 +770,26 @@ namespace SmartMeterReadingDash.Services
             // PANEL HEADER
             // =========================================================
 
-            var panelHeader = ws.Range(
-                currentRow,
-                firstColumn,
-                currentRow,
-                lastColumn
-            );
+            var panelHeader = ws.Range( currentRow, firstColumn, currentRow,  lastColumn );
 
             panelHeader.Merge();
 
-            panelHeader.FirstCell().Value =
-                $"{department.ToUpperInvariant()} - {sectionTitle}";
+            panelHeader.FirstCell().Value = $"{department.ToUpperInvariant()} - {sectionTitle}";
 
             panelHeader.Style.Fill.BackgroundColor = accentColor;
             panelHeader.Style.Font.FontColor = Palette.White;
             panelHeader.Style.Font.Bold = true;
             panelHeader.Style.Font.FontSize = 10;
 
-            panelHeader.Style.Alignment.Horizontal =
-                XLAlignmentHorizontalValues.Left;
+            panelHeader.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
 
-            panelHeader.Style.Alignment.Vertical =
-                XLAlignmentVerticalValues.Center;
+            panelHeader.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             panelHeader.Style.Alignment.Indent = 1;
 
-            panelHeader.Style.Border.OutsideBorder =
-                XLBorderStyleValues.Thin;
+            panelHeader.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-            panelHeader.Style.Border.OutsideBorderColor =
-                accentColor;
+            panelHeader.Style.Border.OutsideBorderColor =  accentColor;
 
             ws.Row(currentRow).Height = 24;
 
@@ -910,37 +805,27 @@ namespace SmartMeterReadingDash.Services
 
             for (int i = 0; i < cycles.Count; i++)
             {
-                ws.Cell(currentRow, firstColumn + 2 + i).Value =
-                    cycles[i];
+                ws.Cell(currentRow, firstColumn + 2 + i).Value =  cycles[i];
             }
 
             ws.Cell(currentRow, lastColumn).Value = "Grand Total";
 
-            var header = ws.Range(
-                currentRow,
-                firstColumn,
-                currentRow,
-                lastColumn
-            );
+            var header = ws.Range(  currentRow, firstColumn, currentRow, lastColumn);
 
             header.Style.Fill.BackgroundColor = accentColor;
             header.Style.Font.FontColor = Palette.White;
             header.Style.Font.Bold = true;
             header.Style.Font.FontSize = 9;
 
-            header.Style.Alignment.Horizontal =
-                XLAlignmentHorizontalValues.Center;
+            header.Style.Alignment.Horizontal =  XLAlignmentHorizontalValues.Center;
 
-            header.Style.Alignment.Vertical =
-                XLAlignmentVerticalValues.Center;
+            header.Style.Alignment.Vertical =  XLAlignmentVerticalValues.Center;
 
             header.Style.Alignment.WrapText = true;
 
-            header.Style.Border.OutsideBorder =
-                XLBorderStyleValues.Thin;
+            header.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-            header.Style.Border.InsideBorder =
-                XLBorderStyleValues.Hair;
+            header.Style.Border.InsideBorder = XLBorderStyleValues.Hair;
 
             ws.Row(currentRow).Height = 27;
 
@@ -954,12 +839,7 @@ namespace SmartMeterReadingDash.Services
 
             if (meterMakes.Count == 0)
             {
-                var noData = ws.Range(
-                    currentRow,
-                    firstColumn,
-                    currentRow,
-                    lastColumn
-                );
+                var noData = ws.Range( currentRow,firstColumn, currentRow, lastColumn );
 
                 noData.Merge();
 
@@ -968,13 +848,11 @@ namespace SmartMeterReadingDash.Services
                 noData.Style.Font.FontColor = Palette.Grey;
                 noData.Style.Font.Italic = true;
 
-                noData.Style.Alignment.Horizontal =
-                    XLAlignmentHorizontalValues.Center;
+                noData.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
                 noData.Style.Fill.BackgroundColor = Palette.LightGrey;
 
-                noData.Style.Border.OutsideBorder =
-                    XLBorderStyleValues.Thin;
+                noData.Style.Border.OutsideBorder =  XLBorderStyleValues.Thin;
 
                 ws.Row(currentRow).Height = 22;
 
@@ -998,25 +876,14 @@ namespace SmartMeterReadingDash.Services
                 {
                     string cycle = cycles[i];
 
-                    int count = records.Count(x =>
-                        string.Equals(
-                            x.MeterMake,
-                            meterMake,
-                            StringComparison.OrdinalIgnoreCase)
-                        &&
-                        string.Equals(
-                            x.Cycle,
-                            cycle,
-                            StringComparison.OrdinalIgnoreCase));
+                    int count = records.Count(x => string.Equals( x.MeterMake, meterMake, StringComparison.OrdinalIgnoreCase) && string.Equals( x.Cycle,  cycle, StringComparison.OrdinalIgnoreCase));
 
-                    ws.Cell(currentRow, firstColumn + 2 + i).Value =
-                        count;
+                    ws.Cell(currentRow, firstColumn + 2 + i).Value = count;
 
                     meterMakeTotal += count;
                 }
 
-                ws.Cell(currentRow, lastColumn).Value =
-                    meterMakeTotal;
+                ws.Cell(currentRow, lastColumn).Value = meterMakeTotal;
 
                 currentRow++;
             }
@@ -1027,8 +894,7 @@ namespace SmartMeterReadingDash.Services
 
             int totalRow = currentRow;
 
-            ws.Cell(totalRow, firstColumn).Value =
-                department.ToUpperInvariant() + " TOTAL";
+            ws.Cell(totalRow, firstColumn).Value = department.ToUpperInvariant() + " TOTAL";
 
             int departmentGrandTotal = 0;
 
@@ -1036,76 +902,48 @@ namespace SmartMeterReadingDash.Services
             {
                 string cycle = cycles[i];
 
-                int cycleTotal = records.Count(x =>
-                    string.Equals(
-                        x.Cycle,
-                        cycle,
-                        StringComparison.OrdinalIgnoreCase));
+                int cycleTotal = records.Count(x => string.Equals(x.Cycle, cycle, StringComparison.OrdinalIgnoreCase));
 
-                ws.Cell(totalRow, firstColumn + 2 + i).Value =
-                    cycleTotal;
+                ws.Cell(totalRow, firstColumn + 2 + i).Value = cycleTotal;
 
                 departmentGrandTotal += cycleTotal;
             }
 
-            ws.Cell(totalRow, lastColumn).Value =
-                departmentGrandTotal;
+            ws.Cell(totalRow, lastColumn).Value = departmentGrandTotal;
 
             // =========================================================
             // TOTAL ROW STYLE
             // =========================================================
 
-            var totalRange = ws.Range(
-                totalRow,
-                firstColumn,
-                totalRow,
-                lastColumn
-            );
+            var totalRange = ws.Range( totalRow, firstColumn, totalRow, lastColumn);
 
             totalRange.Style.Fill.BackgroundColor = lightColor;
             totalRange.Style.Font.FontColor = accentColor;
             totalRange.Style.Font.Bold = true;
 
-            totalRange.Style.Border.TopBorder =
-                XLBorderStyleValues.Thin;
+            totalRange.Style.Border.TopBorder = XLBorderStyleValues.Thin;
 
-            totalRange.Style.Border.TopBorderColor =
-                accentColor;
+            totalRange.Style.Border.TopBorderColor = accentColor;
 
             // =========================================================
             // TABLE STYLE
             // =========================================================
 
-            var dataRange = ws.Range(
-                dataStartRow,
-                firstColumn,
-                totalRow,
-                lastColumn
-            );
+            var dataRange = ws.Range(dataStartRow, firstColumn, totalRow, lastColumn );
 
-            dataRange.Style.Border.InsideBorder =
-                XLBorderStyleValues.Hair;
+            dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Hair;
 
-            dataRange.Style.Border.OutsideBorder =
-                XLBorderStyleValues.Thin;
+            dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-            dataRange.Style.Border.OutsideBorderColor =
-                Palette.Border;
+            dataRange.Style.Border.OutsideBorderColor = Palette.Border;
 
-            dataRange.Style.Alignment.Vertical =
-                XLAlignmentVerticalValues.Center;
+            dataRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             for (int row = dataStartRow; row < totalRow; row++)
             {
                 if ((row - dataStartRow) % 2 == 1)
                 {
-                    ws.Range(
-                        row,
-                        firstColumn,
-                        row,
-                        lastColumn
-                    ).Style.Fill.BackgroundColor =
-                        XLColor.FromHtml("#F8FAFC");
+                    ws.Range( row, firstColumn, row,lastColumn).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
                 }
             }
 
@@ -1113,20 +951,9 @@ namespace SmartMeterReadingDash.Services
             // NUMBER FORMATTING
             // =========================================================
 
-            ws.Range(
-                dataStartRow,
-                firstColumn + 2,
-                totalRow,
-                lastColumn
-            ).Style.NumberFormat.Format = "#,##0";
+            ws.Range( dataStartRow, firstColumn + 2, totalRow, lastColumn ).Style.NumberFormat.Format = "#,##0";
 
-            ws.Range(
-                dataStartRow,
-                firstColumn + 2,
-                totalRow,
-                lastColumn
-            ).Style.Alignment.Horizontal =
-                XLAlignmentHorizontalValues.Center;
+            ws.Range( dataStartRow, firstColumn + 2, totalRow,  lastColumn  ).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
             // =========================================================
             // COLUMN WIDTHS
@@ -1151,14 +978,8 @@ namespace SmartMeterReadingDash.Services
         // DEPARTMENT-WISE CYCLE SUMMARY
         // Creates a separate table for every department.
         // =============================================================
-        private static int WriteDepartmentWiseCycleSummary(
-            IXLWorksheet ws,
-            int startRow,
-            string sectionTitle,
-            IEnumerable<(string? Department, string? MeterMake, string? Cycle)> sourceData,
-            int firstColumn,
-            XLColor accentColor,
-            XLColor lightColor)
+        private static int WriteDepartmentWiseCycleSummary( IXLWorksheet ws, int startRow,  string sectionTitle, IEnumerable<(string? Department, string? MeterMake, string? Cycle)> sourceData,
+            int firstColumn, XLColor accentColor, XLColor lightColor)
         {
             // =========================================================
             // NORMALIZE RECORDS
@@ -1186,8 +1007,7 @@ namespace SmartMeterReadingDash.Services
             // =========================================================
 
             int maxCycles = records
-                .GroupBy(x => x.Department,
-                    StringComparer.OrdinalIgnoreCase)
+                .GroupBy(x => x.Department,  StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.Select(x => x.Cycle)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count())
@@ -1204,12 +1024,7 @@ namespace SmartMeterReadingDash.Services
             // SECTION TITLE
             // =========================================================
 
-            var sectionRange = ws.Range(
-                currentRow,
-                firstColumn,
-                currentRow,
-                panelLastColumn
-            );
+            var sectionRange = ws.Range( currentRow, firstColumn, currentRow, panelLastColumn);
 
             sectionRange.Merge();
 
@@ -1220,16 +1035,13 @@ namespace SmartMeterReadingDash.Services
             sectionRange.Style.Font.Bold = true;
             sectionRange.Style.Font.FontSize = 11;
 
-            sectionRange.Style.Alignment.Horizontal =
-                XLAlignmentHorizontalValues.Left;
+            sectionRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
 
-            sectionRange.Style.Alignment.Vertical =
-                XLAlignmentVerticalValues.Center;
+            sectionRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             sectionRange.Style.Alignment.Indent = 1;
 
-            sectionRange.Style.Border.OutsideBorder =
-                XLBorderStyleValues.Thin;
+            sectionRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
             ws.Row(currentRow).Height = 25;
 
@@ -1247,11 +1059,9 @@ namespace SmartMeterReadingDash.Services
 
             if (departments.Count == 0)
             {
-                ws.Cell(currentRow, firstColumn).Value =
-                    "No data available";
+                ws.Cell(currentRow, firstColumn).Value = "No data available";
 
-                ws.Cell(currentRow, firstColumn)
-                    .Style.Font.FontColor = Palette.Grey;
+                ws.Cell(currentRow, firstColumn) .Style.Font.FontColor = Palette.Grey;
 
                 return currentRow + 2;
             }
@@ -1263,10 +1073,7 @@ namespace SmartMeterReadingDash.Services
             foreach (var department in departments)
             {
                 var departmentRecords = records
-                    .Where(x => string.Equals(
-                        x.Department,
-                        department,
-                        StringComparison.OrdinalIgnoreCase))
+                    .Where(x => string.Equals( x.Department, department, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
                 var cycles = departmentRecords
@@ -1295,37 +1102,27 @@ namespace SmartMeterReadingDash.Services
 
                 for (int i = 0; i < cycles.Count; i++)
                 {
-                    ws.Cell(currentRow, firstColumn + 2 + i).Value =
-                        cycles[i];
+                    ws.Cell(currentRow, firstColumn + 2 + i).Value = cycles[i];
                 }
 
                 ws.Cell(currentRow, grandTotalColumn).Value = "Grand Total";
 
-                var header = ws.Range(
-                    currentRow,
-                    firstColumn,
-                    currentRow,
-                    lastColumn
-                );
+                var header = ws.Range( currentRow, firstColumn, currentRow, lastColumn );
 
                 header.Style.Fill.BackgroundColor = accentColor;
                 header.Style.Font.FontColor = Palette.White;
                 header.Style.Font.Bold = true;
                 header.Style.Font.FontSize = 9;
 
-                header.Style.Alignment.Horizontal =
-                    XLAlignmentHorizontalValues.Center;
+                header.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
-                header.Style.Alignment.Vertical =
-                    XLAlignmentVerticalValues.Center;
+                header.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
                 header.Style.Alignment.WrapText = true;
 
-                header.Style.Border.OutsideBorder =
-                    XLBorderStyleValues.Thin;
+                header.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-                header.Style.Border.InsideBorder =
-                    XLBorderStyleValues.Hair;
+                header.Style.Border.InsideBorder = XLBorderStyleValues.Hair;
 
                 ws.Row(currentRow).Height = 28;
 
@@ -1349,25 +1146,14 @@ namespace SmartMeterReadingDash.Services
                     {
                         string cycle = cycles[i];
 
-                        int count = departmentRecords.Count(x =>
-                            string.Equals(
-                                x.MeterMake,
-                                meterMake,
-                                StringComparison.OrdinalIgnoreCase)
-                            &&
-                            string.Equals(
-                                x.Cycle,
-                                cycle,
-                                StringComparison.OrdinalIgnoreCase));
+                        int count = departmentRecords.Count(x => string.Equals( x.MeterMake, meterMake,  StringComparison.OrdinalIgnoreCase)  && string.Equals( x.Cycle, cycle, StringComparison.OrdinalIgnoreCase));
 
-                        ws.Cell(currentRow, firstColumn + 2 + i).Value =
-                            count;
+                        ws.Cell(currentRow, firstColumn + 2 + i).Value = count;
 
                         meterMakeTotal += count;
                     }
 
-                    ws.Cell(currentRow, grandTotalColumn).Value =
-                        meterMakeTotal;
+                    ws.Cell(currentRow, grandTotalColumn).Value = meterMakeTotal;
 
                     currentRow++;
                 }
@@ -1378,8 +1164,7 @@ namespace SmartMeterReadingDash.Services
 
                 int totalRow = currentRow;
 
-                ws.Cell(totalRow, firstColumn).Value =
-                    department.ToUpperInvariant() + " TOTAL";
+                ws.Cell(totalRow, firstColumn).Value = department.ToUpperInvariant() + " TOTAL";
 
                 ws.Cell(totalRow, firstColumn + 1).Value = "";
 
@@ -1389,34 +1174,22 @@ namespace SmartMeterReadingDash.Services
                 {
                     string cycle = cycles[i];
 
-                    int cycleTotal = departmentRecords.Count(x =>
-                        string.Equals(
-                            x.Cycle,
-                            cycle,
-                            StringComparison.OrdinalIgnoreCase));
+                    int cycleTotal = departmentRecords.Count(x => string.Equals( x.Cycle, cycle,  StringComparison.OrdinalIgnoreCase));
 
-                    ws.Cell(totalRow, firstColumn + 2 + i).Value =
-                        cycleTotal;
+                    ws.Cell(totalRow, firstColumn + 2 + i).Value =cycleTotal;
 
                     departmentGrandTotal += cycleTotal;
                 }
 
-                ws.Cell(totalRow, grandTotalColumn).Value =
-                    departmentGrandTotal;
+                ws.Cell(totalRow, grandTotalColumn).Value = departmentGrandTotal;
 
-                var totalRange = ws.Range(
-                    totalRow,
-                    firstColumn,
-                    totalRow,
-                    lastColumn
-                );
+                var totalRange = ws.Range( totalRow, firstColumn, totalRow, lastColumn );
 
                 totalRange.Style.Fill.BackgroundColor = lightColor;
                 totalRange.Style.Font.Bold = true;
                 totalRange.Style.Font.FontColor = accentColor;
 
-                totalRange.Style.Border.TopBorder =
-                    XLBorderStyleValues.Thin;
+                totalRange.Style.Border.TopBorder = XLBorderStyleValues.Thin;
 
                 totalRange.Style.Border.TopBorderColor = accentColor;
 
@@ -1424,54 +1197,29 @@ namespace SmartMeterReadingDash.Services
                 // TABLE FORMATTING
                 // =====================================================
 
-                var dataRange = ws.Range(
-                    departmentStartRow,
-                    firstColumn,
-                    totalRow,
-                    lastColumn
-                );
+                var dataRange = ws.Range( departmentStartRow, firstColumn, totalRow, lastColumn );
 
-                dataRange.Style.Border.InsideBorder =
-                    XLBorderStyleValues.Hair;
+                dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Hair;
 
-                dataRange.Style.Border.OutsideBorder =
-                    XLBorderStyleValues.Thin;
+                dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-                dataRange.Style.Border.OutsideBorderColor =
-                    Palette.Border;
+                dataRange.Style.Border.OutsideBorderColor = Palette.Border;
 
-                dataRange.Style.Alignment.Vertical =
-                    XLAlignmentVerticalValues.Center;
+                dataRange.Style.Alignment.Vertical =  XLAlignmentVerticalValues.Center;
 
                 // Alternate row colors.
                 for (int row = departmentStartRow; row < totalRow; row++)
                 {
                     if ((row - departmentStartRow) % 2 == 1)
                     {
-                        ws.Range(
-                            row,
-                            firstColumn,
-                            row,
-                            lastColumn
-                        ).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+                        ws.Range( row, firstColumn,  row, lastColumn).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
                     }
                 }
 
                 // Numeric columns.
-                ws.Range(
-                    departmentStartRow,
-                    firstColumn + 2,
-                    totalRow,
-                    lastColumn
-                ).Style.NumberFormat.Format = "#,##0";
+                ws.Range( departmentStartRow, firstColumn + 2, totalRow, lastColumn ).Style.NumberFormat.Format = "#,##0";
 
-                ws.Range(
-                    departmentStartRow,
-                    firstColumn + 2,
-                    totalRow,
-                    lastColumn
-                ).Style.Alignment.Horizontal =
-                    XLAlignmentHorizontalValues.Center;
+                ws.Range(departmentStartRow, firstColumn + 2, totalRow, lastColumn ).Style.Alignment.Horizontal =  XLAlignmentHorizontalValues.Center;
 
                 // Column widths.
                 ws.Column(firstColumn).Width = 20;
@@ -1731,25 +1479,14 @@ namespace SmartMeterReadingDash.Services
 
             for (int i = 0; i < headers.Length; i++)
             {
-                ws.Cell(
-                    row + 1,
-                    firstColumn + i)
-                    .Value =
-                    headers[i];
+                ws.Cell( row + 1,firstColumn + i) .Value = headers[i];
             }
 
-
-            var headerRange =
-                ws.Range(
-                    row + 1,
-                    firstColumn,
-                    row + 1,
-                    lastColumn);
+            var headerRange =  ws.Range(  row + 1, firstColumn, row + 1, lastColumn);
 
             headerRange.Style
                 .Fill
-                .BackgroundColor =
-                background;
+                .BackgroundColor =  background;
 
             headerRange.Style
                 .Font
@@ -1761,79 +1498,52 @@ namespace SmartMeterReadingDash.Services
 
             headerRange.Style
                 .Font
-                .FontColor =
-                Palette.Dark;
+                .FontColor = Palette.Dark;
 
             headerRange.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal = XLAlignmentHorizontalValues.Center;
 
             headerRange.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
             headerRange.Style
                 .Alignment
                 .WrapText = true;
 
-
-            var valueRange =
-                ws.Range(
-                    row + 2,
-                    firstColumn,
-                    row + 2,
-                    lastColumn);
+            var valueRange = ws.Range( row + 2, firstColumn,  row + 2, lastColumn);
 
 
-            ws.Cell(
-                row + 2,
-                firstColumn)
-                .Value =
-                total;
+            ws.Cell( row + 2, firstColumn)
+                .Value =  total;
 
-            ws.Cell(
-                row + 2,
-                firstColumn + 1)
-                .Value =
-                downloaded;
+            ws.Cell( row + 2,firstColumn + 1)
+                .Value = downloaded;
 
-            ws.Cell(
-                row + 2,
-                firstColumn + 2)
-                .Value =
-                failed;
+            ws.Cell(  row + 2, firstColumn + 2)
+                .Value = failed;
 
 
-            double downloadRate =
-                total > 0
+            double downloadRate = total > 0
                     ? (double)downloaded / total
                     : 0;
 
-            double failureRate =
-                total > 0
+            double failureRate = total > 0
                     ? (double)failed / total
                     : 0;
 
 
-            ws.Cell(
-                row + 2,
-                firstColumn + 3)
-                .Value =
-                downloadRate;
+            ws.Cell( row + 2,  firstColumn + 3)
+                .Value = downloadRate;
 
-            ws.Cell(
-                row + 2,
-                firstColumn + 4)
-                .Value =
-                failureRate;
+            ws.Cell( row + 2,firstColumn + 4)
+                .Value = failureRate;
 
 
             valueRange.Style
                 .Fill
-                .BackgroundColor =
-                Palette.White;
+                .BackgroundColor =  Palette.White;
 
             valueRange.Style
                 .Font
@@ -1845,42 +1555,29 @@ namespace SmartMeterReadingDash.Services
 
             valueRange.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal =  XLAlignmentHorizontalValues.Center;
 
             valueRange.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder = XLBorderStyleValues.Thin;
 
             valueRange.Style
                 .Border
-                .OutsideBorderColor =
-                Palette.Border;
+                .OutsideBorderColor =  Palette.Border;
 
             valueRange.Style
                 .NumberFormat
-                .Format =
-                "#,##0";
+                .Format = "#,##0";
 
-
-            var percentageRange =
-                ws.Range(
-                    row + 2,
-                    firstColumn + 3,
-                    row + 2,
-                    firstColumn + 4);
-
+            var percentageRange = ws.Range(row + 2, firstColumn + 3,row + 2,  firstColumn + 4);
 
             percentageRange.Style
                 .Fill
-                .BackgroundColor =
-                Palette.White;
+                .BackgroundColor =  Palette.White;
 
             percentageRange.Style
                 .Font
-                .FontColor =
-                Palette.Dark;
+                .FontColor = Palette.Dark;
 
             percentageRange.Style
                 .Font
@@ -1888,34 +1585,23 @@ namespace SmartMeterReadingDash.Services
 
             percentageRange.Style
                 .NumberFormat
-                .Format =
-                "0.0%";
+                .Format =  "0.0%";
 
             percentageRange.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal =  XLAlignmentHorizontalValues.Center;
 
             percentageRange.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
 
             var summary =
-                ws.Range(
-                    row + 3,
-                    firstColumn,
-                    row + 3,
-                    lastColumn);
+                ws.Range( row + 3,  firstColumn,  row + 3, lastColumn);
 
             summary.Merge();
 
-            summary.FirstCell().Value =
-                $"{downloaded:#,##0} downloaded  •  " +
-                $"{failed:#,##0} failed  •  " +
-                $"Download {downloadRate:0.0%}  •  " +
-                $"Failure {failureRate:0.0%}";
+            summary.FirstCell().Value = $"{downloaded:#,##0} downloaded  •  " +  $"{failed:#,##0} failed  •  " +  $"Download {downloadRate:0.0%}  •  " + $"Failure {failureRate:0.0%}";
 
 
             summary.Style
@@ -1924,23 +1610,19 @@ namespace SmartMeterReadingDash.Services
 
             summary.Style
                 .Font
-                .FontColor =
-                Palette.Grey;
+                .FontColor = Palette.Grey;
 
             summary.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal = XLAlignmentHorizontalValues.Center;
 
             summary.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical =  XLAlignmentVerticalValues.Center;
 
             summary.Style
                 .Fill
-                .BackgroundColor =
-                background;
+                .BackgroundColor = background;
 
 
             ws.Row(row).Height = 20;
@@ -1954,34 +1636,21 @@ namespace SmartMeterReadingDash.Services
         // COMPACT HEADER
         // ============================================================
 
-        private static void SetCompactHeader(
-            IXLWorksheet ws,
-            int row,
-            int firstColumn,
-            string[] headers)
+        private static void SetCompactHeader( IXLWorksheet ws, int row, int firstColumn, string[] headers)
         {
             for (int i = 0; i < headers.Length; i++)
             {
-                ws.Cell(
-                    row,
-                    firstColumn + i)
-                    .Value =
-                    headers[i];
+                ws.Cell( row, firstColumn + i)
+                    .Value = headers[i];
             }
 
 
-            var range =
-                ws.Range(
-                    row,
-                    firstColumn,
-                    row,
-                    firstColumn + headers.Length - 1);
+            var range = ws.Range( row, firstColumn, row,  firstColumn + headers.Length - 1);
 
 
             range.Style
                 .Fill
-                .BackgroundColor =
-                XLColor.FromHtml("#E8EEF5");
+                .BackgroundColor = XLColor.FromHtml("#E8EEF5");
 
             range.Style
                 .Font
@@ -1993,18 +1662,15 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Font
-                .FontColor =
-                Palette.Dark;
+                .FontColor = Palette.Dark;
 
             range.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal = XLAlignmentHorizontalValues.Center;
 
             range.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
             range.Style
                 .Alignment
@@ -2012,27 +1678,22 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder = XLBorderStyleValues.Thin;
 
             range.Style
                 .Border
-                .InsideBorder =
-                XLBorderStyleValues.Hair;
+                .InsideBorder = XLBorderStyleValues.Hair;
 
             range.Style
                 .Border
-                .OutsideBorderColor =
-                Palette.Border;
+                .OutsideBorderColor = Palette.Border;
 
             range.Style
                 .Border
-                .InsideBorderColor =
-                XLColor.FromHtml("#E2E8F0");
+                .InsideBorderColor = XLColor.FromHtml("#E2E8F0");
 
 
-            ws.Row(row).Height =
-                28;
+            ws.Row(row).Height = 28;
         }
 
 
@@ -2040,27 +1701,15 @@ namespace SmartMeterReadingDash.Services
         // MODERN TABLE
         // ============================================================
 
-        private static void StyleModernTable(
-            IXLWorksheet ws,
-            int headerRow,
-            int lastRow,
-            int firstColumn,
-            int lastColumn)
+        private static void StyleModernTable(IXLWorksheet ws, int headerRow, int lastRow, int firstColumn, int lastColumn)
         {
-            if (lastRow <
-                headerRow + 1)
+            if (lastRow < headerRow + 1)
             {
                 return;
             }
 
 
-            var range =
-                ws.Range(
-                    headerRow + 1,
-                    firstColumn,
-                    lastRow,
-                    lastColumn);
-
+            var range =  ws.Range(  headerRow + 1, firstColumn,  lastRow,  lastColumn);
 
             range.Style
                 .Font
@@ -2068,68 +1717,47 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Border
-                .InsideBorder =
-                XLBorderStyleValues.Hair;
+                .InsideBorder = XLBorderStyleValues.Hair;
 
             range.Style
                 .Border
-                .InsideBorderColor =
-                XLColor.FromHtml("#E2E8F0");
+                .InsideBorderColor = XLColor.FromHtml("#E2E8F0");
 
             range.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder =  XLBorderStyleValues.Thin;
 
             range.Style
                 .Border
-                .OutsideBorderColor =
-                Palette.Border;
+                .OutsideBorderColor = Palette.Border;
 
             range.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
             range.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal = XLAlignmentHorizontalValues.Center;
 
-
-            var firstColRange =
-                ws.Range(
-                    headerRow + 1,
-                    firstColumn,
-                    lastRow,
-                    firstColumn);
-
+            var firstColRange = ws.Range( headerRow + 1, firstColumn, lastRow, firstColumn);
 
             firstColRange.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Left;
+                .Horizontal = XLAlignmentHorizontalValues.Left;
 
             firstColRange.Style
                 .Alignment
                 .Indent = 1;
 
 
-            for (int row = headerRow + 1;
-                 row <= lastRow;
-                 row++)
+            for (int row = headerRow + 1; row <= lastRow;  row++)
             {
                 if ((row - headerRow) % 2 == 0)
                 {
-                    ws.Range(
-                        row,
-                        firstColumn,
-                        row,
-                        lastColumn)
+                    ws.Range(  row, firstColumn, row, lastColumn)
                         .Style
                         .Fill
-                        .BackgroundColor =
-                        XLColor.FromHtml("#F8FAFC");
+                        .BackgroundColor =  XLColor.FromHtml("#F8FAFC");
                 }
             }
         }
@@ -2306,106 +1934,51 @@ namespace SmartMeterReadingDash.Services
 
             foreach (var item in data)
             {
-                // ========================================================
+
                 // S.NO.
-                // ========================================================
+                ws.Cell(row, 1).Value = serial++;
 
-                ws.Cell(row, 1).Value =
-                    serial++;
-
-
-                // ========================================================
                 // METER NUMBER
-                // ========================================================
+                ws.Cell(row, 2).Value = item.MeterNumber;
 
-                ws.Cell(row, 2).Value =
-                    item.MeterNumber;
-
-
-                // ========================================================
                 // CONS REF
-                // ========================================================
+                ws.Cell(row, 3).Value =  item.ConsRef;
 
-                ws.Cell(row, 3).Value =
-                    item.ConsRef;
-
-
-                // ========================================================
                 // PHASE
-                // ========================================================
+                ws.Cell(row, 4).Value = item.Phase;
 
-                ws.Cell(row, 4).Value =
-                    item.Phase;
-
-
-                // ========================================================
                 // DEPARTMENT
-                // ========================================================
+                ws.Cell(row, 5).Value = item.SapDepartment;
 
-                ws.Cell(row, 5).Value =
-                    item.SapDepartment;
-
-
-                // ========================================================
                 // DIVISION
-                // ========================================================
+                ws.Cell(row, 6).Value =  item.SapDivision;
 
-                ws.Cell(row, 6).Value =
-                    item.SapDivision;
-
-
-                // ========================================================
                 // SEQ NO
-                // ========================================================
+                ws.Cell(row, 7).Value =  item.SapSeqNo;
 
-                ws.Cell(row, 7).Value =
-                    item.SapSeqNo;
-
-
-                // ========================================================
                 // METER TYPE
-                // ========================================================
+                ws.Cell(row, 8).Value = item.MeterType;
 
-                ws.Cell(row, 8).Value =
-                    item.MeterType;
-
-
-                // ========================================================
                 // DOWNLOAD FAILED SINCE
-                // ========================================================
-
                 if (item.DownloadFailedSince.HasValue)
                 {
-                    ws.Cell(row, 9).Value =
-                        item.DownloadFailedSince.Value;
+                    ws.Cell(row, 9).Value = item.DownloadFailedSince.Value;
 
-                    ws.Cell(row, 9)
-                        .Style
+                    ws.Cell(row, 9).Style
                         .DateFormat
-                        .Format =
-                        "dd-MM-yyyy";
+                        .Format = "dd-MM-yyyy";
                 }
 
-
-                // ========================================================
                 // DOWNLOAD FAILED DAYS
-                // ========================================================
+                ws.Cell(row, 10).Value = item.DownloadFailedDays;
 
-                ws.Cell(row, 10).Value =
-                    item.DownloadFailedDays;
-
-
-                // ========================================================
                 // RED IF FAILED DAYS >= 5
-                // ========================================================
-
                 if (item.DownloadFailedDays >= 5)
                 {
                     ws.Cell(row, 10)
                         .Style
                         .Fill
-                        .SetBackgroundColor(
-                            XLColor.Red);
+                        .SetBackgroundColor(XLColor.Red);
 
                     ws.Cell(row, 10)
                         .Style
@@ -2415,77 +1988,48 @@ namespace SmartMeterReadingDash.Services
                     ws.Cell(row, 10)
                         .Style
                         .Font
-                        .SetFontColor(
-                            XLColor.White);
+                        .SetFontColor( XLColor.White);
 
                     ws.Cell(row, 10)
                         .Style
                         .Alignment
-                        .Horizontal =
-                        XLAlignmentHorizontalValues.Center;
+                        .Horizontal = XLAlignmentHorizontalValues.Center;
 
                     ws.Cell(row, 10)
                         .Style
                         .Alignment
-                        .Vertical =
-                        XLAlignmentVerticalValues.Center;
+                        .Vertical = XLAlignmentVerticalValues.Center;
                 }
 
 
-                // ========================================================
                 // FAILURE REASON
-                // ========================================================
-
-                ws.Cell(row, 11).Value =
-                    GetBrplFailureReason(
-                        item.SchedulerMessage);
+                ws.Cell(row, 11).Value = GetBrplFailureReason( item.SchedulerMessage);
 
 
-                // ========================================================
                 // SCHEDULER MESSAGE
-                // ========================================================
-
-                ws.Cell(row, 12).Value =
-                    item.SchedulerMessage;
+                ws.Cell(row, 12).Value = item.SchedulerMessage;
 
 
-                // ========================================================
+
                 // ENTRY DATE
-                // ========================================================
-
                 if (item.EntryDate.HasValue)
                 {
-                    ws.Cell(row, 13).Value =
-                        item.EntryDate.Value;
+                    ws.Cell(row, 13).Value = item.EntryDate.Value;
 
                     ws.Cell(row, 13)
                         .Style
                         .DateFormat
-                        .Format =
-                        "dd-MM-yyyy HH:mm:ss";
+                        .Format =  "dd-MM-yyyy HH:mm:ss";
                 }
 
-
-                // ========================================================
                 // ADDRESS
-                // ========================================================
-
-                ws.Cell(row, 14).Value =
-                    item.Address;
-
-
+                ws.Cell(row, 14).Value = item.Address;
                 row++;
             }
 
 
-            // ============================================================
             // FORMAT SHEET
-            // ============================================================
-
-            FormatDataSheet(
-                ws,
-                headers.Length,
-                "BRPL_Failed");
+            FormatDataSheet( ws, headers.Length, "BRPL_Failed");
         }
 
 
@@ -2746,17 +2290,14 @@ namespace SmartMeterReadingDash.Services
         // BRPL FAILURE REASON
         // ============================================================
 
-        private static string GetBrplFailureReason(
-            string? message)
+        private static string GetBrplFailureReason(  string? message)
         {
             if (string.IsNullOrWhiteSpace(message))
             {
                 return "Others Failure Reason";
             }
 
-
-            var value =
-                message.ToUpperInvariant();
+            var value =   message.ToUpperInvariant();
 
 
             if (value.Contains("SYSTEM TITLE"))
@@ -2785,30 +2326,15 @@ namespace SmartMeterReadingDash.Services
         // DETAIL HEADER
         // ============================================================
 
-        private static void SetHeaderRow(
-            IXLWorksheet ws,
-            int row,
-            string[] headers)
+        private static void SetHeaderRow( IXLWorksheet ws, int row, string[] headers)
         {
-            for (int i = 0;
-                 i < headers.Length;
-                 i++)
+            for (int i = 0;  i < headers.Length;  i++)
             {
-                ws.Cell(
-                    row,
-                    i + 1)
-                    .Value =
-                    headers[i];
+                ws.Cell(  row, i + 1)
+                    .Value =  headers[i];
             }
 
-
-            var range =
-                ws.Range(
-                    row,
-                    1,
-                    row,
-                    headers.Length);
-
+            var range =  ws.Range( row,  1, row, headers.Length);
 
             range.Style
                 .Font
@@ -2816,8 +2342,7 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Font
-                .FontColor =
-                Palette.White;
+                .FontColor = Palette.White;
 
             range.Style
                 .Font
@@ -2825,83 +2350,211 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Fill
-                .BackgroundColor =
-                Palette.Navy;
+                .BackgroundColor = Palette.Navy;
 
             range.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Center;
+                .Horizontal = XLAlignmentHorizontalValues.Center;
 
             range.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
             range.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder = XLBorderStyleValues.Thin;
 
             range.Style
                 .Border
-                .InsideBorder =
-                XLBorderStyleValues.Thin;
+                .InsideBorder = XLBorderStyleValues.Thin;
 
             range.Style
                 .Border
-                .OutsideBorderColor =
-                Palette.Navy;
+                .OutsideBorderColor = Palette.Navy;
 
             range.Style
                 .Border
-                .InsideBorderColor =
-                XLColor.FromHtml("#335F91");
-
+                .InsideBorderColor =  XLColor.FromHtml("#335F91");
 
             ws.SheetView.FreezeRows(row);
-
             ws.Row(row).Height =
                 22;
         }
 
 
-        // ============================================================
-        // DEPARTMENT COMPANY HEADER
-        // ============================================================
-
-        private static void WriteDepartmentCompanyHeader(
-            IXLWorksheet ws,
-            int row,
-            int firstColumn,
-            int lastColumn,
-            string company,
-            XLColor accent)
+        private static void CreateCmriSummarySheet( XLWorkbook workbook, List<CMRIDownload> cmriData)
         {
-            var range =
-                ws.Range(
-                    row,
-                    firstColumn,
-                    row,
-                    lastColumn);
+            var ws = workbook.Worksheets.Add("CMRI Summary");
 
+            ws.TabColor = Palette.Orange;
+            ws.ShowGridLines = false;
+
+            // =========================================================
+            // NORMALIZE CMRI RECORDS
+            // =========================================================
+
+            var cmriRecords = (cmriData ?? new List<CMRIDownload>())
+                .Select(x => (
+                    Department: string.IsNullOrWhiteSpace(x.Department)
+                        ? "Unassigned"
+                        : x.Department.Trim(),
+
+                    MeterMake: string.IsNullOrWhiteSpace(x.MeterType)
+                        ? "Unassigned"
+                        : x.MeterType.Trim(),
+
+                    Cycle: string.IsNullOrWhiteSpace(x.Cycle)
+                        ? "Unassigned"
+                        : x.Cycle.Trim()
+                ))
+                .ToList();
+
+            // MAIN TITLE
+
+            int maxCycles = cmriRecords
+                .GroupBy(x => x.Department, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.Select(x => x.Cycle)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count())
+                .DefaultIfEmpty(1)
+                .Max();
+
+            maxCycles = Math.Max(1, maxCycles);
+
+            int lastColumn = 2 + maxCycles + 2;
+
+            ws.Range(2, 2, 3, lastColumn).Merge();
+
+            ws.Cell(2, 2).Value = "CMRI DOWNLOAD - DEPARTMENT & CYCLE SUMMARY";
+
+            var title = ws.Range(2, 2, 3, lastColumn);
+
+            title.Style.Fill.BackgroundColor = Palette.Navy;
+            title.Style.Font.FontColor = Palette.White;
+            title.Style.Font.Bold = true;
+            title.Style.Font.FontSize = 16;
+
+            title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+
+            title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+
+            title.Style.Alignment.Indent = 1;
+
+            ws.Row(2).Height = 25;
+            ws.Row(3).Height = 20;
+
+            // GENERATED DATE
+
+            ws.Range(4, 2, 4, lastColumn).Merge();
+
+            ws.Cell(4, 2).Value = $"GENERATED: {DateTime.Now:dd MMM yyyy HH:mm}";
+
+            ws.Range(4, 2, 4, lastColumn).Style.Font.FontColor = Palette.Grey;
+
+            ws.Range(4, 2, 4, lastColumn).Style.Font.Italic = true;
+
+            ws.Range(4, 2, 4, lastColumn).Style.Font.FontSize = 9;
+
+            // =========================================================
+            // TOTAL CMRI RECORDS
+            // =========================================================
+
+            int totalCmriRecords = cmriRecords.Count;
+
+            ws.Range(5, 2, 5, lastColumn).Merge();
+
+            ws.Cell(5, 2).Value =  $"TOTAL CMRI RECORDS: {totalCmriRecords:#,##0}";
+
+            ws.Range(5, 2, 5, lastColumn).Style.Fill.BackgroundColor = Palette.LightOrange;
+
+            ws.Range(5, 2, 5, lastColumn).Style.Font.Bold = true;
+
+            ws.Range(5, 2, 5, lastColumn).Style.Font.FontColor = Palette.Orange;
+
+            ws.Range(5, 2, 5, lastColumn).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+
+            ws.Range(5, 2, 5, lastColumn).Style.Alignment.Indent = 1;
+
+            ws.Row(5).Height = 23;
+
+            // =========================================================
+            // DEPARTMENT-WISE CMRI SUMMARY
+            // =========================================================
+
+            var departments = cmriRecords
+                .Select(x => x.Department)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            int currentRow = 7;
+
+            if (departments.Count == 0)
+            {
+                ws.Range(7, 2, 8, lastColumn).Merge();
+
+                ws.Cell(7, 2).Value = "No CMRI records available";
+
+                ws.Range(7, 2, 8, lastColumn).Style.Font.FontColor = Palette.Grey;
+
+                ws.Range(7, 2, 8, lastColumn).Style.Font.Italic = true;
+
+                ws.Range(7, 2, 8, lastColumn).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                ws.Range(7, 2, 8, lastColumn).Style.Fill.BackgroundColor = Palette.LightGrey;
+            }
+            else
+            {
+                foreach (var department in departments)
+                {
+                    var departmentRecords = cmriRecords
+                        .Where(x => string.Equals( x.Department,department,StringComparison.OrdinalIgnoreCase))
+                        .Select(x => ( Department: x.Department, MeterMake: x.MeterMake, Cycle: x.Cycle
+                        ))
+                        .ToList();
+
+                    // Reuse the existing Summary sheet table writer.
+                    // Same department / meter make / cycle / grand total layout.
+
+                    int departmentEndRow = WriteDepartmentWiseCycleTable( ws,  currentRow,  2, department, "CMRI DOWNLOADED", departmentRecords, Palette.Orange, Palette.LightOrange );
+
+                    currentRow = departmentEndRow + 2;
+                }
+            }
+
+            // FINAL FORMATTING
+
+            var usedRange = ws.RangeUsed();
+
+            if (usedRange != null)
+            {
+                usedRange.Style.Font.FontName = BodyFont;
+
+                usedRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+
+            ws.Column(1).Width = 3;
+
+            ws.SheetView.FreezeRows(5);
+        }
+
+        // DEPARTMENT COMPANY HEADER
+
+        private static void WriteDepartmentCompanyHeader( IXLWorksheet ws, int row, int firstColumn,  int lastColumn, string company,  XLColor accent)
+        {
+            var range =  ws.Range( row,  firstColumn, row, lastColumn);
 
             range.Merge();
 
-
-            range.FirstCell().Value =
-                company;
-
+            range.FirstCell().Value =   company;
 
             range.Style
                 .Fill
-                .BackgroundColor =
-                accent;
+                .BackgroundColor =  accent;
 
             range.Style
                 .Font
-                .FontColor =
-                Palette.White;
+                .FontColor = Palette.White;
 
             range.Style
                 .Font
@@ -2913,13 +2566,11 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Alignment
-                .Horizontal =
-                XLAlignmentHorizontalValues.Left;
+                .Horizontal =  XLAlignmentHorizontalValues.Left;
 
             range.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
             range.Style
                 .Alignment
@@ -2927,36 +2578,23 @@ namespace SmartMeterReadingDash.Services
 
             range.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder = XLBorderStyleValues.Thin;
 
             range.Style
                 .Border
-                .OutsideBorderColor =
-                accent;
+                .OutsideBorderColor = accent;
 
 
-            ws.Row(row).Height =
-                21;
+            ws.Row(row).Height = 21;
         }
 
-
-        // ============================================================
         // DETAIL SHEET FORMATTING
-        // ============================================================
 
-        private static void FormatDataSheet(
-            IXLWorksheet ws,
-            int columnCount,
-            string tableName)
+        private static void FormatDataSheet(IXLWorksheet ws, int columnCount, string tableName)
         {
-            ws.ShowGridLines =
-                false;
+            ws.ShowGridLines = false;
 
-
-            var usedRange =
-                ws.RangeUsed();
-
+            var usedRange =  ws.RangeUsed();
 
             if (usedRange == null)
             {
@@ -2966,8 +2604,7 @@ namespace SmartMeterReadingDash.Services
 
             usedRange.Style
                 .Font
-                .FontName =
-                BodyFont;
+                .FontName = BodyFont;
 
             usedRange.Style
                 .Font
@@ -2975,59 +2612,46 @@ namespace SmartMeterReadingDash.Services
 
             usedRange.Style
                 .Border
-                .OutsideBorder =
-                XLBorderStyleValues.Thin;
+                .OutsideBorder = XLBorderStyleValues.Thin;
 
             usedRange.Style
                 .Border
-                .OutsideBorderColor =
-                Palette.Border;
+                .OutsideBorderColor =  Palette.Border;
 
             usedRange.Style
                 .Border
-                .InsideBorder =
-                XLBorderStyleValues.Hair;
+                .InsideBorder = XLBorderStyleValues.Hair;
 
             usedRange.Style
                 .Border
-                .InsideBorderColor =
-                Palette.Border;
+                .InsideBorderColor = Palette.Border;
 
             usedRange.Style
                 .Alignment
-                .Vertical =
-                XLAlignmentVerticalValues.Center;
+                .Vertical = XLAlignmentVerticalValues.Center;
 
 
             if (usedRange.RowCount() >= 1)
             {
-                var table =
-                    usedRange.CreateTable();
+                var table = usedRange.CreateTable();
 
-                table.Name =
-                    MakeSafeTableName(tableName);
+                table.Name = MakeSafeTableName(tableName);
 
-                table.Theme =
-                    XLTableTheme.TableStyleLight9;
+                table.Theme = XLTableTheme.TableStyleLight9;
 
-                table.ShowAutoFilter =
-                    true;
+                table.ShowAutoFilter = true;
             }
 
 
-            ws.Columns()
-                .AdjustToContents();
+            ws.Columns() .AdjustToContents();
 
 
-            for (int i = 1;
-                 i <= columnCount;
-                 i++)
+            for (int i = 1; i <= columnCount;  i++)
             {
                 if (ws.Column(i).Width > 45)
                 {
                     ws.Column(i).Width = 45;
                 }
-
 
                 if (ws.Column(i).Width < 12)
                 {
@@ -3036,43 +2660,32 @@ namespace SmartMeterReadingDash.Services
             }
 
 
-            ws.Row(1).Height =
-                22;
+            ws.Row(1).Height = 22;
         }
 
-        private static string MakeSafeTableName(
-            string value)
+        private static string MakeSafeTableName(string value)
         {
-            var chars =
-                value
-                    .Where(c =>
-                        char.IsLetterOrDigit(c) ||
-                        c == '_')
+            var chars =  value
+                    .Where(c =>  char.IsLetterOrDigit(c) ||   c == '_')
                     .ToArray();
 
-
-            var result =
-                new string(chars);
-
+            var result = new string(chars);
 
             if (string.IsNullOrWhiteSpace(result))
             {
-                result =
-                    "DashboardData";
+                result = "DashboardData";
             }
 
 
             if (char.IsDigit(result[0]))
             {
-                result =
-                    "_" + result;
+                result = "_" + result;
             }
 
 
             if (result.Length > 200)
             {
-                result =
-                    result[..200];
+                result = result[..200];
             }
 
 
