@@ -1796,9 +1796,9 @@ namespace SmartMeterReadingDash.Services
             {
                 ws.Cell(row, 1).Value = serial++;
 
-                ws.Cell(row, 3).Value = item.ConsRef;
+                ws.Cell(row, 2).Value = item.ConsRef;
 
-                ws.Cell(row, 2).Value =  item.MeterNumber;
+                ws.Cell(row, 3).Value =  item.MeterNumber;
 
                 ws.Cell(row, 4).Value = item.Kwh;
 
@@ -1913,8 +1913,8 @@ namespace SmartMeterReadingDash.Services
             string[] headers =
             {
                 "S.No.",
-                "Meter Number",
                 "Cons Ref",
+                "Meter Number",
                 "Phase",
                 "Department",
                 "Division",
@@ -1939,10 +1939,10 @@ namespace SmartMeterReadingDash.Services
                 ws.Cell(row, 1).Value = serial++;
 
                 // METER NUMBER
-                ws.Cell(row, 2).Value = item.MeterNumber;
+                ws.Cell(row, 3).Value = item.MeterNumber;
 
                 // CONS REF
-                ws.Cell(row, 3).Value =  item.ConsRef;
+                ws.Cell(row, 2).Value =  item.ConsRef;
 
                 // PHASE
                 ws.Cell(row, 4).Value = item.Phase;
