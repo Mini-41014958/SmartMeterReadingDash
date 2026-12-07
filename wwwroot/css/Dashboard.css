@@ -2104,3 +2104,103 @@ canvas {
         white-space: normal;
         overflow-wrap: anywhere;
     }
+
+/* BILLED TABLE - MATCH CMRI DESIGN */
+
+#billedDetailsModal .modal-content {
+    border: 0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#billedDetailsModal .modal-header {
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+#billedDetailsModal .modal-footer {
+    border-top: 1px solid #dee2e6;
+}
+
+#billedDetailsModal .filter-section {
+    flex-shrink: 0;
+    padding: 14px;
+    background: #f8f9fa;
+    border: 1px solid #e2e6ea;
+    border-radius: 8px;
+}
+
+    #billedDetailsModal .filter-section .form-select {
+        height: 36px;
+        border-radius: 7px;
+        font-size: 13px;
+    }
+
+    #billedDetailsModal .filter-section .form-label {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+#billedDetailsModal .billed-table-container {
+    width: 100%;
+    max-height: 58vh;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 5px;
+}
+
+#billedDetailsModal #billedDetailsTable {
+    width: max-content;
+    min-width: 1450px;
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12px;
+}
+
+    #billedDetailsModal #billedDetailsTable thead th {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        padding: 8px;
+        background: #0d6efd;
+        color: #fff;
+        border: 1px solid #dee2e6;
+        font-size: 12px;
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    #billedDetailsModal #billedDetailsTable tbody td {
+        padding: 7px 8px;
+        border: 1px solid #dee2e6;
+        font-size: 12px;
+        vertical-align: middle;
+    }
+
+    #billedDetailsModal #billedDetailsTable tbody tr:nth-child(even) td {
+        background: #f8f9fa;
+    }
+
+    #billedDetailsModal #billedDetailsTable tbody tr:hover td {
+        background: #eaf2ff;
+    }
+
+    #billedDetailsModal #billedDetailsTable .billed-address {
+        min-width: 280px;
+        max-width: 420px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+@media (max-width: 767.98px) {
+    #billedDetailsModal .billed-table-container {
+        max-height: 65vh;
+    }
+
+    #billedDetailsModal #billedDetailsTable {
+        min-width: 1200px;
+    }
+}

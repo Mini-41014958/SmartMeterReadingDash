@@ -496,5 +496,30 @@ namespace SmartMeterReadingDash.Controllers.API
                 });
             }
         }
+
+        [HttpGet("billed-meter")]
+        public IActionResult GetBilledMeter(string ReadingMonth)
+        {
+            try
+            {
+                var scope = GetCurrentScope();
+                var access = CheckCompanyAccess(scope, "BRPL");
+                var result = _dashboard.GetBilledMeterReport(ReadingMonth, scope);
+
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized();
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Internal Server Error"
+                });
+            }
+        }
     }
 }

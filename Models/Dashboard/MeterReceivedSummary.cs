@@ -12,5 +12,9 @@
         public int cmriDownloadCount { get; set; }
         public decimal cmriDownloadPercentage { get; set; }
         public decimal totalDownloadPercentage { get; set; }
+        public int billedCount { get; set; }
+        public int billedPendingCount { get; set; }
+        public decimal billedPercentage { get; set; }
+        public decimal billedPendingPercentage { get; set; }
     }
 }

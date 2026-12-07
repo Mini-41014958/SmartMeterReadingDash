@@ -125,13 +125,13 @@ async function loadMeterDownloadSummary() {
 
             setMroValue(
                 "billedFailed",
-                data.billedFailedCount
+                data.billedPendingCount
             );
 
 
             setMroPercentage(
                 "billedFailedPercentage",
-                data.billedFailedPercentage
+                data.billedPendingPercentage
             );
         }
 
@@ -313,46 +313,46 @@ $(document)
     );
 
 
-$(document)
-    .off("click.mroBrplBilledFailed", "#billedFailed")
-    .on(
-        "click.mroBrplBilledFailed",
-        "#billedFailed",
-        function (e) {
+//$(document)
+//    .off("click.mroBrplBilledFailed", "#billedFailed")
+//    .on(
+//        "click.mroBrplBilledFailed",
+//        "#billedFailed",
+//        function (e) {
 
-            e.preventDefault();
+//            e.preventDefault();
 
-            const modalElement =
-                document.getElementById(
-                    "downloadSummaryModal"
-                );
+//            const modalElement =
+//                document.getElementById(
+//                    "downloadSummaryModal"
+//                );
 
-            if (!modalElement) {
+//            if (!modalElement) {
 
-                console.error(
-                    "BRPL detail modal not found."
-                );
+//                console.error(
+//                    "BRPL detail modal not found."
+//                );
 
-                return;
-            }
-
-
-            const modal =
-                bootstrap.Modal.getOrCreateInstance(
-                    modalElement
-                );
-
-            modal.show();
+//                return;
+//            }
 
 
-            if (typeof loadDownloadSummary === "function") {
+//            const modal =
+//                bootstrap.Modal.getOrCreateInstance(
+//                    modalElement
+//                );
 
-                loadDownloadSummary();
+//            modal.show();
 
-            }
 
-        }
-    );
+//            if (typeof loadDownloadSummary === "function") {
+
+//                loadDownloadSummary();
+
+//            }
+
+//        }
+//    );
 
 
 $(document)
