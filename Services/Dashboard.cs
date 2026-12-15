@@ -1243,54 +1243,54 @@ FROM FINAL_DATA";
             using (OracleConnection con = _db.GetConnection())
             {
                 con.Open();
-                string query = @"WITH MONTHS AS
+                string query = @"
+                WITH MONTHS AS
                 (
-                    SELECT /*+ MATERIALIZE */ TRIM( REGEXP_SUBSTR( :READING_MONTH,'[^,]+', 1,LEVEL)) AS READING_MONTH
-                    FROM DUAL CONNECT BY REGEXP_SUBSTR(:READING_MONTH, '[^,]+',1, LEVEL) IS NOT NULL
+                    SELECT /*+ MATERIALIZE */  TRIM(REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL)) AS READING_MONTH
+                    FROM DUAL CONNECT BY REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL) IS NOT NULL
                 ),
                 FAILURE_BASE AS
                 (
-                    SELECT L.METERNO, L.CONS_REF, L.MESSAGE, L.ENTRY_DATE, L.READING_MONTH, L.BILLMONTH, L.SAP_DEPARTMENT AS ORIGINAL_DEPARTMENT,  L.CYCLE,
+                    SELECT
+                        L.METERNO,L.CONS_REF,L.MESSAGE,L.ENTRY_DATE,L.READING_MONTH,L.BILLMONTH, L.SAP_DEPARTMENT AS ORIGINAL_DEPARTMENT,
+                        L.CYCLE,
                         CASE
                             WHEN L.SAP_DEPARTMENT = 'MLCC' AND L.CYCLE = '0N'
-                            THEN 'KCC'
+                                THEN 'KCC'
                             WHEN L.CYCLE IN ('KA', 'KC', 'KG')
-                            THEN 'KCC'
+                                THEN 'KCC'
                             WHEN L.SAP_DEPARTMENT IS NULL
-                            THEN 'SLCC'
+                                THEN 'SLCC'
                             ELSE UPPER(TRIM(L.SAP_DEPARTMENT))
-                        END AS DEPARTMENT
-                    FROM RCMPA.SMART_METER_SCHEDULER_LOGS L
+                        END AS DEPARTMENT FROM RCMPA.SMART_METER_SCHEDULER_LOGS L
                     WHERE
                     (
                            L.METERNO LIKE '91______'
                         OR L.METERNO LIKE '90______'
                         OR L.METERNO LIKE 'AL________'
                         OR L.METERNO LIKE 'KI________'
-                        OR L.METERNO LIKE 'RSE%'       
-                        OR L.METERNO LIKE 'RGE%' 
-                    )
-                    AND L.MESSAGE NOT LIKE 'Data%'
+                        OR L.METERNO LIKE 'RSE%'
+                        OR L.METERNO LIKE 'RGE%'
+                    ) AND L.MESSAGE NOT LIKE 'Data%'
                 ),
                 FILTERED_FAILURES AS
                 (
-                    SELECT F.METERNO, F.CONS_REF,F.MESSAGE,F.ENTRY_DATE, F.READING_MONTH,F.BILLMONTH,F.ORIGINAL_DEPARTMENT, F.CYCLE, F.DEPARTMENT FROM FAILURE_BASE F WHERE
+                    SELECT F.METERNO,F.CONS_REF,F.MESSAGE,F.ENTRY_DATE,F.READING_MONTH,F.BILLMONTH,F.ORIGINAL_DEPARTMENT,F.CYCLE,F.DEPARTMENT
+                    FROM FAILURE_BASE F WHERE
                     (
                         :IS_SUPERADMIN = 1 OR F.DEPARTMENT = UPPER(:DEPARTMENT)
                     )
                     AND
                     (
                         (
-                            F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
-                            AND EXISTS
+                            F.DEPARTMENT IN ('GCC', 'MLCC', 'KCC') AND EXISTS
                             (
                                 SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = F.BILLMONTH
                             )
                         )
                         OR
                         (
-                            F.DEPARTMENT IN ('SLCC')
-                            AND EXISTS
+                            F.DEPARTMENT = 'SLCC' AND EXISTS
                             (
                                 SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = F.READING_MONTH
                             )
@@ -1299,22 +1299,32 @@ FROM FINAL_DATA";
                 ),
                 LATEST_FAILURE AS
                 (
-                    SELECT F.METERNO, F.CONS_REF, F.MESSAGE, F.ENTRY_DATE, F.READING_MONTH,  F.BILLMONTH,  F.ORIGINAL_DEPARTMENT,  F.DEPARTMENT,  F.CYCLE,
-                        MIN(TRUNC(F.ENTRY_DATE)) OVER ( PARTITION BY F.METERNO,  F.READING_MONTH ) AS DOWNLOAD_FAILED_SINCE,
-                        TRUNC(SYSDATE) - MIN(TRUNC(F.ENTRY_DATE)) OVER  ( PARTITION BY  F.METERNO, F.READING_MONTH) AS DOWNLOAD_FAILED_DAYS,
-                        ROW_NUMBER() OVER (PARTITION BY F.METERNO, F.READING_MONTH  ORDER BY F.ENTRY_DATE DESC ) AS RN
+                    SELECT F.METERNO,F.CONS_REF,F.MESSAGE,F.ENTRY_DATE,F.READING_MONTH,F.BILLMONTH,F.ORIGINAL_DEPARTMENT,F.DEPARTMENT,F.CYCLE,
+                        MIN(TRUNC(F.ENTRY_DATE)) OVER
+                        (
+                            PARTITION BY F.METERNO, F.READING_MONTH
+                        ) AS DOWNLOAD_FAILED_SINCE,
+                        TRUNC(SYSDATE) - MIN(TRUNC(F.ENTRY_DATE)) OVER
+                        (
+                            PARTITION BY F.METERNO, F.READING_MONTH
+                        ) AS DOWNLOAD_FAILED_DAYS,
+                        ROW_NUMBER() OVER
+                        (
+                            PARTITION BY F.METERNO, F.READING_MONTH ORDER BY F.ENTRY_DATE DESC NULLS LAST
+                        ) AS RN
                     FROM FILTERED_FAILURES F
                 ),
                 FAILURE_DATA AS
                 (
-                    SELECT L.METERNO, L.CONS_REF, L.MESSAGE, L.ENTRY_DATE,L.READING_MONTH, L.BILLMONTH,L.ORIGINAL_DEPARTMENT, L.DEPARTMENT,L.CYCLE, L.DOWNLOAD_FAILED_SINCE, L.DOWNLOAD_FAILED_DAYS,
+                    SELECT L.METERNO,L.CONS_REF,L.MESSAGE, L.ENTRY_DATE,L.READING_MONTH,L.BILLMONTH,L.ORIGINAL_DEPARTMENT,
+                    L.DEPARTMENT,L.CYCLE,L.DOWNLOAD_FAILED_SINCE,L.DOWNLOAD_FAILED_DAYS,
                         CASE
                             WHEN UPPER(L.MESSAGE) LIKE '%SYSTEM TITLE%'
-                            THEN 'System Title Mismatch'
+                                THEN 'System Title Mismatch'
                             WHEN UPPER(L.MESSAGE) LIKE '%TCP%'
-                            THEN 'TCP Connection Failed'
+                                THEN 'TCP Connection Failed'
                             WHEN UPPER(L.MESSAGE) LIKE '%NO DATA%'
-                            THEN 'No Data Found'
+                                THEN 'No Data Found'
                             ELSE 'Others Failure Reason'
                         END AS FAILURE_REASON
                     FROM LATEST_FAILURE L WHERE L.RN = 1
@@ -1328,83 +1338,120 @@ FROM FINAL_DATA";
                             )
                             OR
                             (
-                                L.DEPARTMENT IN ('SLCC')
-                                AND B.READING_MONTH = L.READING_MONTH
+                                L.DEPARTMENT = 'SLCC' AND B.READING_MONTH = L.READING_MONTH
                             )
                         )
                     )
                     AND NOT EXISTS
                     (
-                        SELECT 1 FROM RCMPA.SMART_METER_BILLING_DATA B WHERE B.METERNO = L.METERNO
-                        AND
+                        SELECT 1 FROM RCMPA.SMART_METER_BILLING_DATA B WHERE B.METERNO = L.METERNO AND
                         (
                             (
-                                L.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')  AND B.BILLMONTH = L.BILLMONTH
+                                L.DEPARTMENT IN ('GCC', 'MLCC', 'KCC') AND B.BILLMONTH = L.BILLMONTH
                             )
                             OR
                             (
-                                L.DEPARTMENT IN ('SLCC')  AND B.READING_MONTH = L.READING_MONTH
+                                L.DEPARTMENT = 'SLCC' AND B.READING_MONTH = L.READING_MONTH
                             )
                         )
                     )
                 ),
                 FAILURE_KEYS AS
                 (
-                    SELECT DISTINCT CONS_REF, READING_MONTH FROM FAILURE_DATA WHERE CONS_REF IS NOT NULL
+                    SELECT DISTINCT CONS_REF FROM FAILURE_DATA WHERE CONS_REF IS NOT NULL
                 ),
                 SLCC_DATA AS
                 (
-                    SELECT CONS_REF, READING_MONTH, SAP_DIVISION, SAP_SEQ_NO, ADD1, ADD2, ADD3, LAND_MARK, FATHER_NAME
+                    SELECT CONS_REF,SAP_DIVISION,SAP_SEQ_NO,ADD1, ADD2, ADD3, LAND_MARK, FATHER_NAME
                     FROM
                     (
-                        SELECT  S.CONS_REF, S.READING_MONTH,S.SAP_DIVISION, S.SAP_SEQ_NO, S.ADD1,  S.ADD2, S.ADD3,S.LAND_MARK, S.FATHER_NAME,
-                        ROW_NUMBER() OVER  (PARTITION BY  S.CONS_REF, S.READING_MONTH ORDER BY S.ROWID) AS RN
-                        FROM RCMPA.SAP_SLCC_FORMY S INNER JOIN FAILURE_KEYS K ON K.CONS_REF = S.CONS_REF AND K.READING_MONTH = S.READING_MONTH
+                        SELECT S.CONS_REF, S.SAP_DIVISION, S.SAP_SEQ_NO, S.ADD1, S.ADD2,
+                        S.ADD3, S.LAND_MARK,S.FATHER_NAME,
+                            ROW_NUMBER() OVER
+                            (
+                                PARTITION BY S.CONS_REF ORDER BY
+                                    CASE
+                                        WHEN S.SAP_DIVISION IS NOT NULL
+                                          OR S.SAP_SEQ_NO IS NOT NULL
+                                          OR S.ADD1 IS NOT NULL
+                                          OR S.ADD2 IS NOT NULL
+                                          OR S.ADD3 IS NOT NULL
+                                          OR S.LAND_MARK IS NOT NULL
+                                          OR S.FATHER_NAME IS NOT NULL
+                                        THEN 0
+                                        ELSE 1
+                                    END, S.READING_MONTH DESC NULLS LAST, S.ROWID
+                            ) AS RN
+                        FROM RCMPA.SAP_SLCC_FORMY S INNER JOIN FAILURE_KEYS K ON K.CONS_REF = S.CONS_REF
                     ) WHERE RN = 1
+                ),
+                FORMY_ALL AS
+                (
+                    SELECT FM.CONS_REF,FM.READING_MONTH,FM.SAP_DIVISION,FM.SAP_SEQ_NO, FM.ADD1, FM.ADD2,
+                    FM.ADD3, FM.LAND_MARK, FM.FATHER_NAME, 1 AS SOURCE_PRIORITY
+                    FROM RCMPA.SAP_FORMY FM INNER JOIN FAILURE_KEYS K ON K.CONS_REF = FM.CONS_REF
+                    UNION ALL
+                    SELECT FM.CONS_REF,FM.READING_MONTH, FM.SAP_DIVISION, FM.SAP_SEQ_NO,FM.ADD1,FM.ADD2, 
+                    FM.ADD3, FM.LAND_MARK, FM.FATHER_NAME, 2 AS SOURCE_PRIORITY
+                    FROM RCMPA.SAP_FORMY_PREV FM INNER JOIN FAILURE_KEYS K ON K.CONS_REF = FM.CONS_REF
                 ),
                 FORMY_DATA AS
                 (
-                    SELECT CONS_REF, READING_MONTH, SAP_DIVISION, SAP_SEQ_NO, ADD1, ADD2, ADD3, LAND_MARK, FATHER_NAME FROM
+                    SELECT CONS_REF,SAP_DIVISION, SAP_SEQ_NO,ADD1, ADD2,ADD3, LAND_MARK, FATHER_NAME FROM
                     (
-                        SELECT FM.CONS_REF, FM.READING_MONTH, FM.SAP_DIVISION, FM.SAP_SEQ_NO, FM.ADD1, FM.ADD2, FM.ADD3,FM.LAND_MARK, FM.FATHER_NAME,
-                        ROW_NUMBER() OVER( PARTITION BY FM.CONS_REF, FM.READING_MONTH ORDER BY  FM.ROWID ) AS RN
-                        FROM RCMPA.SAP_FORMY FM
-                        INNER JOIN FAILURE_KEYS K ON K.CONS_REF = FM.CONS_REF  AND K.READING_MONTH = FM.READING_MONTH
-                    ) WHERE RN = 1
+                        SELECT F.*, ROW_NUMBER() OVER
+                            (
+                                PARTITION BY F.CONS_REF ORDER BY F.SOURCE_PRIORITY,
+                                    CASE
+                                        WHEN F.SAP_DIVISION IS NOT NULL
+                                          OR F.SAP_SEQ_NO IS NOT NULL
+                                          OR F.ADD1 IS NOT NULL
+                                          OR F.ADD2 IS NOT NULL
+                                          OR F.ADD3 IS NOT NULL
+                                          OR F.LAND_MARK IS NOT NULL
+                                          OR F.FATHER_NAME IS NOT NULL
+                                        THEN 0
+                                        ELSE 1
+                                    END,
+                                    F.READING_MONTH DESC NULLS LAST
+                            ) AS RN
+                        FROM FORMY_ALL F
+                    )
+                    WHERE RN = 1
                 )
-                SELECT  F.METERNO, F.CONS_REF, F.DEPARTMENT AS SAP_DEPARTMENT, F.CYCLE,
-                 NVL( S.SAP_DIVISION, FM.SAP_DIVISION) AS SAP_DIVISION,
-                 NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO) AS SAP_SEQ_NO,
-                 RTRIM(
-                        NVL(S.ADD1, FM.ADD1) || ', ' ||
-                        NVL(S.ADD2, FM.ADD2) || ', ' ||
-                        NVL(S.ADD3, FM.ADD3) || ', ' ||
-                        NVL(S.LAND_MARK, FM.LAND_MARK) || ', ' ||
-                        NVL(S.FATHER_NAME, FM.FATHER_NAME),
-                        ', '
-                    ) AS ADDRESS,
-                    CASE
-                        WHEN SUBSTR(F.METERNO, 1, 2) IN ('90', 'AL')
+                SELECT F.METERNO, F.CONS_REF, F.DEPARTMENT AS SAP_DEPARTMENT, F.CYCLE, NVL(S.SAP_DIVISION, FM.SAP_DIVISION) AS SAP_DIVISION,
+                NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO) AS SAP_SEQ_NO,
+                 RTRIM
+                 (
+                     NVL(S.ADD1, FM.ADD1) || ', ' ||
+                     NVL(S.ADD2, FM.ADD2) || ', ' ||
+                     NVL(S.ADD3, FM.ADD3) || ', ' ||
+                     NVL(S.LAND_MARK, FM.LAND_MARK) || ', ' ||
+                     NVL(S.FATHER_NAME, FM.FATHER_NAME),
+                     ', '
+                 ) AS ADDRESS,
+                CASE
+                    WHEN SUBSTR(F.METERNO, 1, 2) IN ('90', 'AL')
                         THEN 'ALLIED'
-                        WHEN SUBSTR(F.METERNO, 1, 2) IN ('91', 'KI')
+                    WHEN SUBSTR(F.METERNO, 1, 2) IN ('91', 'KI')
                         THEN 'KIMBAL'
-                        WHEN F.METERNO LIKE 'RSE%'
+                    WHEN F.METERNO LIKE 'RSE%'
                         THEN 'SECURE'
-                        WHEN F.METERNO LIKE 'RGE%'
+                    WHEN F.METERNO LIKE 'RGE%'
                         THEN 'GENUS'
-                        ELSE 'UNKNOWN'
-                    END AS METER_TYPE,
-                    CASE
-                        WHEN SUBSTR(F.METERNO, 1, 4) IN ('AL91', 'KI91', '9150', '9008', '9027')
+                    ELSE 'UNKNOWN'
+                END AS METER_TYPE,
+                CASE
+                    WHEN SUBSTR(F.METERNO, 1, 4) IN
+                         ('AL91', 'KI91', '9150', '9008', '9027')
                         THEN '1PH'
-                        WHEN SUBSTR(F.METERNO, 1, 4) IN ('AL90', 'KI90', '9026','RSE7','RGE5')
+                    WHEN SUBSTR(F.METERNO, 1, 4) IN
+                         ('AL90', 'KI90', '9026', 'RSE7', 'RGE5')
                         THEN '3PH'
-                        ELSE 'UNKNOWN'
-                    END AS PHASE_TYPE,
-                    F.FAILURE_REASON, F.MESSAGE AS SCHEDULER_MESSAGE, F.ENTRY_DATE,  F.READING_MONTH, F.DOWNLOAD_FAILED_SINCE, F.DOWNLOAD_FAILED_DAYS FROM FAILURE_DATA F
-                    LEFT JOIN SLCC_DATA S ON S.CONS_REF = F.CONS_REF AND S.READING_MONTH = F.READING_MONTH 
-                    LEFT JOIN FORMY_DATA FM ON FM.CONS_REF = F.CONS_REF AND FM.READING_MONTH = F.READING_MONTH
-                    ORDER BY  F.DEPARTMENT,  NVL(S.SAP_DIVISION, FM.SAP_DIVISION),  NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO), F.METERNO";
+                    ELSE 'UNKNOWN'
+                END AS PHASE_TYPE, F.FAILURE_REASON, F.MESSAGE AS SCHEDULER_MESSAGE,F.ENTRY_DATE, F.READING_MONTH, F.DOWNLOAD_FAILED_SINCE,
+                 F.DOWNLOAD_FAILED_DAYS FROM FAILURE_DATA F LEFT JOIN SLCC_DATA S ON S.CONS_REF = F.CONS_REF LEFT JOIN FORMY_DATA FM ON FM.CONS_REF = F.CONS_REF
+                ORDER BY F.DEPARTMENT, NVL(S.SAP_DIVISION, FM.SAP_DIVISION), NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO), F.METERNO";
 
                 using (OracleCommand cmd = new OracleCommand(query, con))
                 {
@@ -2518,204 +2565,197 @@ FROM FINAL_DATA";
                 string query = @"WITH MONTHS AS
                 (
                     SELECT DISTINCT TRIM(REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL)) AS READING_MONTH
-                    FROM DUAL
-                    CONNECT BY REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL) IS NOT NULL
-                ),
+                    FROM DUAL CONNECT BY REGEXP_SUBSTR(:READING_MONTH, '[^,]+', 1, LEVEL) IS NOT NULL
+                ),                         
                 BILL_RAW AS
-                  (
-                      SELECT METERNO, CONS_REF, READING_MONTH,  BILLMONTH, ENTRY_DATE, READING_DATE, KWH, KVAH, CYCLE, MACHINE_ID,SAP_DEPARTMENT
-                      FROM RCMPA.SMART_METER_BILLING_DATA_SEP
-                      WHERE
-                             METERNO LIKE '91______'
-                          OR METERNO LIKE '90______'
-                          OR METERNO LIKE 'AL________'
-                          OR METERNO LIKE 'KI________'
-                          OR METERNO LIKE 'RSE%'
-                          OR METERNO LIKE 'RGE%'
-                      UNION ALL
-                      SELECT METERNO, CONS_REF,  READING_MONTH, BILLMONTH,ENTRY_DATE, READING_DATE,KWH, KVAH, CYCLE,MACHINE_ID, SAP_DEPARTMENT
-                      FROM RCMPA.SMART_METER_BILLING_DATA
-                      WHERE
-                             METERNO LIKE '91______'
-                          OR METERNO LIKE '90______'
-                          OR METERNO LIKE 'AL________'
-                          OR METERNO LIKE 'KI________'
-                          OR METERNO LIKE 'RSE%'
-                          OR METERNO LIKE 'RGE%'
-                  ),
-                  BILL_NORMALIZED AS
-                  (
-                      SELECT B.*,  TRIM(B.METERNO) AS NORMALIZED_METERNO,
-                          CASE
-                              WHEN B.SAP_DEPARTMENT = 'MLCC' AND B.CYCLE = '0N'
-                                  THEN 'KCC'
-                              WHEN B.CYCLE IN ('KA', 'KC', 'KG')
-                                  THEN 'KCC'
-                              WHEN B.SAP_DEPARTMENT IS NULL
-                                  THEN 'SLCC'
-                              ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
-                          END AS DEPARTMENT
-                      FROM BILL_RAW B
-                  ),
-                  BILL AS
-                  (
-                      SELECT B.* FROM BILL_NORMALIZED B
-                      WHERE
-                          (
-                              :IS_SUPERADMIN = 1 OR B.DEPARTMENT = UPPER(TRIM(:DEPARTMENT))
-                          )
-                          AND
-                          (
-                              (
-                                  B.DEPARTMENT IN ('GCC', 'MLCC', 'KCC')
-                                  AND EXISTS
-                                  (
-                                      SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = B.BILLMONTH
-                                  )
-                              )
-                              OR
-                              (
-                                  B.DEPARTMENT = 'SLCC'
-                                  AND EXISTS
-                                  (
-                                      SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = B.READING_MONTH
-                                  )
-                              )
-                          )
-                  ),
-                 DL_METERS AS
                 (
-                      SELECT  NORMALIZED_METERNO AS METERNO,
-                        MAX(
-                             CASE
-                                 WHEN MACHINE_ID IS NULL OR UPPER(TRIM(MACHINE_ID)) = 'FOTA'
-                                 THEN 1
-                                 ELSE 0
-                             END
-                         ) AS IS_HES,
-                         MAX(
-                             CASE
-                                 WHEN MACHINE_ID IS NOT NULL AND UPPER(TRIM(MACHINE_ID)) <> 'FOTA'
-                                 THEN 1
-                                 ELSE 0
-                             END
-                         ) AS IS_CMRI FROM BILL GROUP BY NORMALIZED_METERNO
+                    SELECT METERNO, CONS_REF, READING_MONTH, BILLMONTH, ENTRY_DATE, READING_DATE,
+                    KWH, KVAH, CYCLE, MACHINE_ID, SAP_DEPARTMENT FROM RCMPA.SMART_METER_BILLING_DATA_SEP
+                    WHERE METERNO LIKE '91______'
+                        OR METERNO LIKE '90______'
+                        OR METERNO LIKE 'AL________'
+                        OR METERNO LIKE 'KI________'
+                        OR METERNO LIKE 'RSE%'
+                        OR METERNO LIKE 'RGE%'
+                    UNION ALL
+                    SELECT METERNO, CONS_REF, READING_MONTH,BILLMONTH,ENTRY_DATE,READING_DATE,
+                    KWH,KVAH, CYCLE, MACHINE_ID, SAP_DEPARTMENT FROM RCMPA.SMART_METER_BILLING_DATA
+                    WHERE METERNO LIKE '91______'
+                        OR METERNO LIKE '90______'
+                        OR METERNO LIKE 'AL________'
+                        OR METERNO LIKE 'KI________'
+                        OR METERNO LIKE 'RSE%'
+                        OR METERNO LIKE 'RGE%'
                 ),
-                  HES_METERS AS
-                  (
-                      SELECT METERNO FROM DL_METERS WHERE IS_HES = 1
-                  ),
-                  LATEST_HES_DOWNLOAD AS
-                  (
-                      SELECT B.*, ROW_NUMBER() OVER
-                          (
-                              PARTITION BY B.NORMALIZED_METERNO  ORDER BY
-                                  B.ENTRY_DATE DESC NULLS LAST,
-                                  B.READING_MONTH DESC NULLS LAST,
-                                  B.BILLMONTH DESC NULLS LAST,
-                                  B.READING_DATE DESC NULLS LAST,
-                                  B.CONS_REF DESC NULLS LAST
-                          ) AS RN
-                      FROM BILL B INNER JOIN HES_METERS H  ON H.METERNO = B.NORMALIZED_METERNO
-                      WHERE  B.MACHINE_ID IS NULL OR UPPER(TRIM(B.MACHINE_ID)) = 'FOTA'
-                  ),
-                  DOWNLOAD_DATA AS
-                  (
-                      SELECT NORMALIZED_METERNO AS METERNO, CONS_REF, SAP_DEPARTMENT, DEPARTMENT, CYCLE, READING_MONTH, BILLMONTH,ENTRY_DATE, READING_DATE, KWH,KVAH
-                      FROM LATEST_HES_DOWNLOAD WHERE RN = 1
-                  ),
-                  DOWNLOAD_KEYS AS
-                  (
-                      SELECT DISTINCT CONS_REF, READING_MONTH FROM DOWNLOAD_DATA WHERE CONS_REF IS NOT NULL
-                  ),
-                  SLCC_DATA AS
-                  (
-                      SELECT CONS_REF, READING_MONTH, SAP_DIVISION,  SAP_SEQ_NO, ADD1, ADD2,ADD3, LAND_MARK,FATHER_NAME
-                      FROM
-                      (
-                          SELECT S.CONS_REF, S.READING_MONTH,S.SAP_DIVISION, S.SAP_SEQ_NO, S.ADD1, S.ADD2, S.ADD3, S.LAND_MARK, S.FATHER_NAME,
-                              ROW_NUMBER() OVER
-                              (
-                                  PARTITION BY S.CONS_REF, S.READING_MONTH
-                                  ORDER BY
-                                      S.SAP_SEQ_NO NULLS LAST,
-                                      S.SAP_DIVISION NULLS LAST,
-                                      S.ADD1 NULLS LAST,
-                                      S.ADD2 NULLS LAST,
-                                      S.ADD3 NULLS LAST,
-                                      S.LAND_MARK NULLS LAST,
-                                      S.FATHER_NAME NULLS LAST
-                              ) AS RN
-                          FROM RCMPA.SAP_SLCC_FORMY S INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = S.CONS_REF AND D.READING_MONTH = S.READING_MONTH
-                      )
-                      WHERE RN = 1
-                  ),
-                  FORMY_ALL AS
-                  (
-                      SELECT FM.CONS_REF,  FM.READING_MONTH, FM.SAP_DIVISION,  FM.SAP_SEQ_NO,FM.ADD1, FM.ADD2,FM.ADD3, FM.LAND_MARK, FM.FATHER_NAME, 1 AS SOURCE_PRIORITY
-                      FROM RCMPA.SAP_FORMY FM INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = FM.CONS_REF AND D.READING_MONTH = FM.READING_MONTH
-                      UNION ALL
-                      SELECT FM.CONS_REF, FM.READING_MONTH, FM.SAP_DIVISION, FM.SAP_SEQ_NO, FM.ADD1, FM.ADD2, FM.ADD3, FM.LAND_MARK, FM.FATHER_NAME, 2 AS SOURCE_PRIORITY
-                      FROM RCMPA.SAP_FORMY_PREV FM INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = FM.CONS_REF AND D.READING_MONTH = FM.READING_MONTH
-                  ),
-                  FORMY_DATA AS
-                  (
-                      SELECT CONS_REF, READING_MONTH, SAP_DIVISION,SAP_SEQ_NO, ADD1,ADD2, ADD3, LAND_MARK, FATHER_NAME
-                      FROM
-                      (
-                          SELECT  F.*,
-                              ROW_NUMBER() OVER
-                              (
-                                  PARTITION BY F.CONS_REF, F.READING_MONTH
-                                  ORDER BY
-                                      F.SOURCE_PRIORITY,
-                                      F.SAP_SEQ_NO NULLS LAST,
-                                      F.SAP_DIVISION NULLS LAST,
-                                      F.ADD1 NULLS LAST,
-                                      F.ADD2 NULLS LAST,
-                                      F.ADD3 NULLS LAST,
-                                      F.LAND_MARK NULLS LAST,
-                                      F.FATHER_NAME NULLS LAST
-                              ) AS RN FROM FORMY_ALL F
-                      )
-                      WHERE RN = 1
-                  )
-                  SELECT D.METERNO, D.CONS_REF, D.DEPARTMENT AS SAP_DEPARTMENT, D.CYCLE, D.READING_DATE,D.KWH, D.KVAH,
-                      NVL(S.SAP_DIVISION, FM.SAP_DIVISION) AS SAP_DIVISION,
-                      NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO) AS SAP_SEQ_NO,
-                      RTRIM
-                      (
-                          NVL(S.ADD1, FM.ADD1) || ', ' ||
-                          NVL(S.ADD2, FM.ADD2) || ', ' ||
-                          NVL(S.ADD3, FM.ADD3) || ', ' ||
-                          NVL(S.LAND_MARK, FM.LAND_MARK) || ', ' ||
-                          NVL(S.FATHER_NAME, FM.FATHER_NAME),
-                          ', '
-                      ) AS ADDRESS,
-                      CASE
-                          WHEN SUBSTR(D.METERNO, 1, 2) IN ('90', 'AL')
-                              THEN 'ALLIED'
-                          WHEN SUBSTR(D.METERNO, 1, 2) IN ('91', 'KI')
-                              THEN 'KIMBAL'
-                          WHEN D.METERNO LIKE 'RSE%'
-                              THEN 'SECURE'
-         
-                          WHEN D.METERNO LIKE 'RGE%'
-                                THEN 'GENUS'
-                          ELSE 'UNKNOWN'
-                      END AS METER_TYPE,
-                      CASE
-                          WHEN SUBSTR(D.METERNO, 1, 4) IN
-                               ('AL91', 'KI91', '9150', '9008', '9027')
-                              THEN '1PH'
-                          WHEN SUBSTR(D.METERNO, 1, 4) IN
-                               ('AL90', 'KI90', '9026', 'RSE7','RGE5')
-                              THEN '3PH'
-                          ELSE 'UNKNOWN'
-                      END AS PHASE_TYPE
-                  FROM DOWNLOAD_DATA D LEFT JOIN SLCC_DATA S ON S.CONS_REF = D.CONS_REF AND S.READING_MONTH = D.READING_MONTH
-                  LEFT JOIN FORMY_DATA FM  ON FM.CONS_REF = D.CONS_REF AND FM.READING_MONTH = D.READING_MONTH
-                 ORDER BY D.DEPARTMENT, D.CYCLE, NVL(S.SAP_DIVISION, FM.SAP_DIVISION), NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO), D.METERNO";
+                BILL_NORMALIZED AS
+                (
+                    SELECT B.*, TRIM(B.METERNO) AS NORMALIZED_METERNO,
+                        CASE
+                            WHEN B.SAP_DEPARTMENT = 'MLCC' AND B.CYCLE = '0N'
+                                THEN 'KCC'
+                            WHEN B.CYCLE IN ('KA', 'KC', 'KG')
+                                THEN 'KCC'
+                            WHEN B.SAP_DEPARTMENT IS NULL
+                                THEN 'SLCC'
+                            ELSE UPPER(TRIM(B.SAP_DEPARTMENT))
+                        END AS DEPARTMENT FROM BILL_RAW B
+                ),
+                BILL AS
+                (
+                    SELECT B.* FROM BILL_NORMALIZED B WHERE
+                    (
+                        :IS_SUPERADMIN = 1 OR B.DEPARTMENT = UPPER(TRIM(:DEPARTMENT))
+                    )
+                    AND
+                    (
+                        (
+                            B.DEPARTMENT IN ('GCC', 'MLCC', 'KCC') AND EXISTS
+                            (
+                                SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = B.BILLMONTH
+                            )
+                        )
+                        OR
+                        (
+                            B.DEPARTMENT = 'SLCC' AND EXISTS
+                            (
+                                SELECT 1 FROM MONTHS M WHERE M.READING_MONTH = B.READING_MONTH
+                            )
+                        )
+                    )
+                ),
+                DL_METERS AS
+                (
+                    SELECT NORMALIZED_METERNO AS METERNO,
+                        MAX(
+                            CASE
+                                WHEN MACHINE_ID IS NULL OR UPPER(TRIM(MACHINE_ID)) = 'FOTA'
+                                THEN 1
+                                ELSE 0
+                            END
+                        ) AS IS_HES,
+                        MAX(
+                            CASE
+                                WHEN MACHINE_ID IS NOT NULL AND UPPER(TRIM(MACHINE_ID)) <> 'FOTA'
+                                THEN 1
+                                ELSE 0
+                            END
+                        ) AS IS_CMRI
+                    FROM BILL GROUP BY NORMALIZED_METERNO
+                ),
+                HES_METERS AS
+                (
+                   SELECT METERNO FROM DL_METERS WHERE IS_HES = 1
+                ),
+
+                LATEST_HES_DOWNLOAD AS
+                (
+                    SELECT B.*,
+                        ROW_NUMBER() OVER
+                        (
+                            PARTITION BY B.NORMALIZED_METERNO ORDER BY B.ENTRY_DATE DESC NULLS LAST, B.READING_MONTH DESC NULLS LAST,
+                            B.BILLMONTH DESC NULLS LAST,B.READING_DATE DESC NULLS LAST, B.CONS_REF DESC NULLS LAST
+                        ) AS RN
+                    FROM BILL B INNER JOIN HES_METERS H ON H.METERNO = B.NORMALIZED_METERNO WHERE B.MACHINE_ID IS NULL OR UPPER(TRIM(B.MACHINE_ID)) = 'FOTA'
+                ),
+                DOWNLOAD_DATA AS
+                (
+                    SELECT NORMALIZED_METERNO AS METERNO, CONS_REF, SAP_DEPARTMENT, DEPARTMENT, CYCLE,
+                    READING_MONTH, BILLMONTH, ENTRY_DATE, READING_DATE, KWH, KVAH FROM LATEST_HES_DOWNLOAD WHERE RN = 1
+                ),
+                DOWNLOAD_KEYS AS
+                (
+                    SELECT DISTINCT CONS_REF FROM DOWNLOAD_DATA WHERE CONS_REF IS NOT NULL
+                ),
+                SLCC_DATA AS
+                (
+                    SELECT CONS_REF, SAP_DIVISION, SAP_SEQ_NO, ADD1, ADD2, ADD3, LAND_MARK, FATHER_NAME FROM
+                    (
+                        SELECT S.CONS_REF, S.SAP_DIVISION, S.SAP_SEQ_NO, S.ADD1, S.ADD2, S.ADD3, S.LAND_MARK, S.FATHER_NAME,
+                        ROW_NUMBER() OVER
+                            (
+                                PARTITION BY S.CONS_REF ORDER BY
+                                    CASE
+                                        WHEN S.SAP_DIVISION IS NOT NULL
+                                          OR S.SAP_SEQ_NO IS NOT NULL
+                                          OR S.ADD1 IS NOT NULL
+                                          OR S.ADD2 IS NOT NULL
+                                          OR S.ADD3 IS NOT NULL
+                                          OR S.LAND_MARK IS NOT NULL
+                                          OR S.FATHER_NAME IS NOT NULL
+                                        THEN 0
+                                        ELSE 1
+                                    END, S.READING_MONTH DESC NULLS LAST, S.ROWID
+                            ) AS RN
+                        FROM RCMPA.SAP_SLCC_FORMY S INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = S.CONS_REF
+                    ) WHERE RN = 1
+                ),
+                FORMY_ALL AS
+                (
+                    SELECT FM.CONS_REF, FM.READING_MONTH, FM.SAP_DIVISION, FM.SAP_SEQ_NO, FM.ADD1, FM.ADD2, FM.ADD3, FM.LAND_MARK, FM.FATHER_NAME,
+                    1 AS SOURCE_PRIORITY FROM RCMPA.SAP_FORMY FM INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = FM.CONS_REF
+                    UNION ALL
+                    SELECT FM.CONS_REF,FM.READING_MONTH,FM.SAP_DIVISION,FM.SAP_SEQ_NO,FM.ADD1,FM.ADD2,FM.ADD3,FM.LAND_MARK, FM.FATHER_NAME,
+                    2 AS SOURCE_PRIORITY FROM RCMPA.SAP_FORMY_PREV FM INNER JOIN DOWNLOAD_KEYS D ON D.CONS_REF = FM.CONS_REF
+                ),
+                FORMY_DATA AS
+                (
+                    SELECT CONS_REF, SAP_DIVISION, SAP_SEQ_NO, ADD1, ADD2, ADD3, LAND_MARK, FATHER_NAME
+                    FROM
+                    (
+                        SELECT F.*,
+                            ROW_NUMBER() OVER
+                            (
+                                PARTITION BY F.CONS_REF ORDER BY F.SOURCE_PRIORITY,
+                                    CASE
+                                        WHEN F.SAP_DIVISION IS NOT NULL
+                                          OR F.SAP_SEQ_NO IS NOT NULL
+                                          OR F.ADD1 IS NOT NULL
+                                          OR F.ADD2 IS NOT NULL
+                                          OR F.ADD3 IS NOT NULL
+                                          OR F.LAND_MARK IS NOT NULL
+                                          OR F.FATHER_NAME IS NOT NULL
+                                        THEN 0
+                                        ELSE 1
+                                    END,
+                                    F.READING_MONTH DESC NULLS LAST
+                            ) AS RN
+                        FROM FORMY_ALL F
+                    )
+                    WHERE RN = 1
+                )
+                SELECT D.CONS_REF AS ""CONS_REF"", D.METERNO AS ""METERNO"", D.KWH AS ""KWH"", D.KVAH AS ""KVAH"",  D.READING_DATE AS ""READING_DATE"",
+                    CASE
+                        WHEN SUBSTR(D.METERNO, 1, 4) IN
+                             ('AL91', 'KI91', '9150', '9008', '9027')
+                            THEN '1PH'
+                        WHEN SUBSTR(D.METERNO, 1, 4) IN
+                             ('AL90', 'KI90', '9026', 'RSE7', 'RGE5')
+                            THEN '3PH'
+                        ELSE 'UNKNOWN'
+                    END AS ""PHASE_TYPE"",
+                    D.DEPARTMENT AS ""SAP_DEPARTMENT"", D.CYCLE AS ""CYCLE"", NVL(S.SAP_DIVISION, FM.SAP_DIVISION) AS ""DIVISION"", 
+                    NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO) AS ""SAP_SEQ_NO"",
+                    CASE
+                        WHEN SUBSTR(D.METERNO, 1, 2) IN ('90', 'AL')
+                            THEN 'ALLIED'
+                        WHEN SUBSTR(D.METERNO, 1, 2) IN ('91', 'KI')
+                            THEN 'KIMBAL'
+                        WHEN D.METERNO LIKE 'RSE%'
+                            THEN 'SECURE'
+                        WHEN D.METERNO LIKE 'RGE%'
+                            THEN 'GENUS'
+                        ELSE 'UNKNOWN'
+                    END AS ""METER_TYPE"",
+                    RTRIM(
+                        NVL(S.ADD1, FM.ADD1) || ', ' ||
+                        NVL(S.ADD2, FM.ADD2) || ', ' ||
+                        NVL(S.ADD3, FM.ADD3) || ', ' ||
+                        NVL(S.LAND_MARK, FM.LAND_MARK) || ', ' ||
+                        NVL(S.FATHER_NAME, FM.FATHER_NAME),
+                        ', '
+                    ) AS ""ADDRESS""
+                FROM DOWNLOAD_DATA D LEFT JOIN SLCC_DATA S ON S.CONS_REF = D.CONS_REF LEFT JOIN FORMY_DATA FM ON FM.CONS_REF = D.CONS_REF
+                ORDER BY D.DEPARTMENT, D.CYCLE, NVL(S.SAP_DIVISION, FM.SAP_DIVISION), NVL(S.SAP_SEQ_NO, FM.SAP_SEQ_NO), D.METERNO";
 
                 using (OracleCommand cmd = new OracleCommand(query, con))
                 {
@@ -2747,7 +2787,7 @@ FROM FINAL_DATA";
 
                                     ConsRef = dr["CONS_REF"]?.ToString(),
 
-                                    SapDivision = dr["SAP_DIVISION"]?.ToString(),
+                                    SapDivision = dr["DIVISION"]?.ToString(),
 
                                     Address = dr["ADDRESS"]?.ToString(),
 

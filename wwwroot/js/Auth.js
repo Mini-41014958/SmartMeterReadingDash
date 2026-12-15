@@ -1,125 +1,64 @@
-﻿
+﻿function getAppBasePath()
+{
 
-function getAppBasePath() {
+    if (typeof window.appBasePath === "string" && window.appBasePath.trim() !== "")
+    {
 
-    if (
-        typeof window.appBasePath === "string" &&
-        window.appBasePath.trim() !== ""
-    ) {
-
-        let basePath =
-            window.appBasePath.trim();
+        let basePath = window.appBasePath.trim();
 
 
-        if (!basePath.startsWith("/")) {
+        if (!basePath.startsWith("/"))
+        {
 
-            basePath =
-                "/" + basePath;
+            basePath =  "/" + basePath;
         }
 
-
-        return (
-            basePath.replace(/\/+$/, "") +
-            "/"
-        );
+        return (basePath.replace(/\/+$/, "") + "/" );
     }
 
+    const baseElement = document.querySelector("base[href]");
 
-    const baseElement =
-        document.querySelector("base[href]");
-
-
-    if (baseElement) {
+    if (baseElement)
+    {
 
         try {
 
-            const baseUrl =
-                new URL(
-                    baseElement.href,
-                    window.location.origin
-                );
+            const baseUrl = new URL(baseElement.href, window.location.origin);
 
+            let basePath =  baseUrl.pathname;
 
-            let basePath =
-                baseUrl.pathname;
-
-
-            return (
-                basePath.replace(/\/+$/, "") +
-                "/"
-            );
+            return (basePath.replace(/\/+$/, "") +  "/" );
 
         }
-        catch (error) {
+        catch (error)
+        {
 
-            console.warn(
-                "Unable to read base tag:",
-                error
-            );
+            console.warn("Unable to read base tag:", error );
         }
     }
 
+    const currentPath = window.location.pathname;
 
-    // --------------------------------------------------------
-    // 3. AUTO-DETECT FROM CURRENT URL
-    //
-    // Example:
-    // /SmartMeter/Account/Login
-    // → /SmartMeter/
-    // --------------------------------------------------------
+    const accountIndex =  currentPath.toLowerCase().indexOf("/account/");
 
-    const currentPath =
-        window.location.pathname;
+    if (accountIndex > 0)
+    {
 
-
-    const accountIndex =
-        currentPath.toLowerCase()
-            .indexOf("/account/");
-
-
-    if (accountIndex > 0) {
-
-        return (
-            currentPath.substring(
-                0,
-                accountIndex
-            ).replace(/\/+$/, "") +
-            "/"
-        );
+        return ( currentPath.substring( 0, accountIndex ).replace(/\/+$/, "") + "/" );
     }
 
+    const dashboardIndex = currentPath.toLowerCase().indexOf("/dashboard/");
 
-    // --------------------------------------------------------
-    // 4. DASHBOARD PATH FALLBACK
-    // --------------------------------------------------------
+    if (dashboardIndex > 0)
+    {
 
-    const dashboardIndex =
-        currentPath.toLowerCase()
-            .indexOf("/dashboard/");
-
-
-    if (dashboardIndex > 0) {
-
-        return (
-            currentPath.substring(
-                0,
-                dashboardIndex
-            ).replace(/\/+$/, "") +
-            "/"
-        );
+        return ( currentPath.substring( 0,dashboardIndex).replace(/\/+$/, "") + "/" );
     }
-
-
-    // --------------------------------------------------------
-    // 5. ROOT APPLICATION FALLBACK
-    // --------------------------------------------------------
 
     return "/";
 }
 
-
-const appBasePath =
-    getAppBasePath();
+const appBasePath = getAppBasePath();
 
 
 

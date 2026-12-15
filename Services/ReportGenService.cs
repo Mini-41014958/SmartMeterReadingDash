@@ -114,9 +114,9 @@ namespace SmartMeterReadingDash.Services
                     CreateBrplFailedSheet(workbook, brplFailed ?? new List<MeterDownloadDetailedSummary>());
                     CreateCmriDownloadSheet(workbook, cmriDownloads ?? new List<CMRIDownload>());
                     CreateBilledDataSheet(workbook, billedMeterData ?? new List<BilledMeterReport>());
-                    CreateMeterMakeCycleSummarySheet(workbook, brplDownloaded ?? new List<HesDownloadMeter>(), brplFailed ?? new List<MeterDownloadDetailedSummary>());
+                    CreateMeterMakeCycleSummarySheet( workbook,  brplDownloaded ?? new List<HesDownloadMeter>(),  brplFailed ?? new List<MeterDownloadDetailedSummary>(), cmriDownloads ?? new List<CMRIDownload>());
                     // CMRI Summary sheet/report intentionally disabled.
-                    CreateCmriSummarySheet(workbook, cmriDownloads ?? new List<CMRIDownload>());
+                    //CreateCmriSummarySheet(workbook, cmriDownloads ?? new List<CMRIDownload>());
                 }
 
 
@@ -643,72 +643,178 @@ namespace SmartMeterReadingDash.Services
         }
 
 
-        private void CreateMeterMakeCycleSummarySheet(XLWorkbook workbook, List<HesDownloadMeter> downloadedData, List<MeterDownloadDetailedSummary> failedData)
+
+
+
+        private void CreateMeterMakeCycleSummarySheet(
+            XLWorkbook workbook,
+            List<HesDownloadMeter> downloadedData,
+            List<MeterDownloadDetailedSummary> failedData,
+            List<CMRIDownload> cmriData)
         {
             var ws = workbook.Worksheets.Add("HES Summary");
 
             ws.TabColor = Palette.Orange;
             ws.ShowGridLines = false;
 
-            var downloadedRecords = downloadedData
-                .Select(x => (Department: x.SapDepartment, MeterMake: x.MeterType, Cycle: x.Cycle))
-                .ToList();
+            // =========================================================
+            // 1. HES DOWNLOADED RECORDS
+            // =========================================================
 
-            var failedRecords = failedData
-                .Select(x => (Department: x.SapDepartment, MeterMake: x.MeterType, Cycle: x.Cycle))
+            var downloadedRecords = (downloadedData ?? new List<HesDownloadMeter>())
+                .Select(x => (
+                    Department: string.IsNullOrWhiteSpace(x.SapDepartment)
+                        ? "Unassigned"
+                        : x.SapDepartment.Trim(),
+
+                    MeterMake: string.IsNullOrWhiteSpace(x.MeterType)
+                        ? "Unassigned"
+                        : x.MeterType.Trim(),
+
+                    Cycle: string.IsNullOrWhiteSpace(x.Cycle)
+                        ? "Unassigned"
+                        : x.Cycle.Trim()
+                ))
                 .ToList();
 
             // =========================================================
-            // GET ALL DEPARTMENTS FROM BOTH DATASETS
+            // 2. HES FAILED RECORDS
+            // =========================================================
+
+            var hesFailedRecords = (failedData ?? new List<MeterDownloadDetailedSummary>())
+                .Select(x => (
+                    Department: string.IsNullOrWhiteSpace(x.SapDepartment)
+                        ? "Unassigned"
+                        : x.SapDepartment.Trim(),
+
+                    MeterMake: string.IsNullOrWhiteSpace(x.MeterType)
+                        ? "Unassigned"
+                        : x.MeterType.Trim(),
+
+                    Cycle: string.IsNullOrWhiteSpace(x.Cycle)
+                        ? "Unassigned"
+                        : x.Cycle.Trim()
+                ))
+                .ToList();
+
+            // =========================================================
+            // 3. CMRI RECORDS
+            // =========================================================
+
+            var cmriRecords = (cmriData ?? new List<CMRIDownload>())
+                .Select(x => (
+                    Department: string.IsNullOrWhiteSpace(x.Department)
+                        ? "Unassigned"
+                        : x.Department.Trim(),
+
+                    MeterMake: string.IsNullOrWhiteSpace(x.MeterType)
+                        ? "Unassigned"
+                        : x.MeterType.Trim(),
+
+                    Cycle: string.IsNullOrWhiteSpace(x.Cycle)
+                        ? "Unassigned"
+                        : x.Cycle.Trim()
+                ))
+                .ToList();
+
+            // =========================================================
+            // 4. COMBINED FAILED RECORDS = HES FAILED + CMRI
+            // CMRI will appear in both RED and ORANGE tables.
+            // =========================================================
+
+            var failedRecords = hesFailedRecords
+                .Concat(cmriRecords)
+                .ToList();
+
+            // =========================================================
+            // 5. GET ALL DEPARTMENTS
             // =========================================================
 
             var departments = downloadedRecords
-                .Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim())
-                .Concat(failedRecords.Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim()))
+                .Select(x => x.Department)
+                .Concat(failedRecords.Select(x => x.Department))
+                .Concat(cmriRecords.Select(x => x.Department))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            // Calculate maximum width required by any department pair.
+            // =========================================================
+            // 6. CALCULATE REQUIRED SHEET WIDTH
+            // =========================================================
+
             int maxLastColumn = 8;
 
             foreach (var department in departments)
             {
-                int downloadCycles = downloadedRecords
-                    .Where(x => string.Equals(string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
-                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Count();
+                var departmentDownloaded = downloadedRecords
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
-                int failedCycles = failedRecords
-                    .Where(x => string.Equals(string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
-                    .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Count();
+                var departmentFailed = failedRecords
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
-                downloadCycles = Math.Max(1, downloadCycles);
-                failedCycles = Math.Max(1, failedCycles);
+                var departmentCmri = cmriRecords
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
-                // Download table starts at B.
-                int downloadLast = 2 + downloadCycles + 2;
+                int downloadCycles = Math.Max(
+                    1,
+                    departmentDownloaded
+                        .Select(x => x.Cycle)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count()
+                );
 
-                // Failed table starts after one blank column.
-                int failedStart = downloadLast + 2;
+                int failedCycles = Math.Max(
+                    1,
+                    departmentFailed
+                        .Select(x => x.Cycle)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count()
+                );
 
-                int failedLast = failedStart + failedCycles + 2;
+                int cmriCycles = Math.Max(
+                    1,
+                    departmentCmri
+                        .Select(x => x.Cycle)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count()
+                );
 
-                maxLastColumn = Math.Max(maxLastColumn, failedLast);
+                // TABLE 1: HES DOWNLOADED
+                int downloadLastColumn = 2 + downloadCycles + 2;
+
+                // TABLE 2: HES FAILED + CMRI
+                int failedStartColumn = downloadLastColumn + 2;
+                int failedLastColumn = failedStartColumn + failedCycles + 2;
+
+                // TABLE 3: CMRI DOWNLOADED
+                int cmriStartColumn = failedLastColumn + 2;
+                int cmriLastColumn = cmriStartColumn + cmriCycles + 2;
+
+                maxLastColumn = Math.Max(maxLastColumn, cmriLastColumn);
             }
 
             ws.Column(1).Width = 3;
 
             // =========================================================
-            // MAIN TITLE
+            // 7. MAIN TITLE
             // =========================================================
 
             ws.Range(2, 2, 3, maxLastColumn).Merge();
 
-            ws.Cell(2, 2).Value = "SMART METER READING - COMPLETE HES SUMMARY";
+            ws.Cell(2, 2).Value =
+                "SMART METER READING - HES & CMRI SUMMARY";
 
             var title = ws.Range(2, 2, 3, maxLastColumn);
 
@@ -717,66 +823,168 @@ namespace SmartMeterReadingDash.Services
             title.Style.Font.Bold = true;
             title.Style.Font.FontSize = 16;
 
-            title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            title.Style.Alignment.Horizontal =
+                XLAlignmentHorizontalValues.Left;
 
-            title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            title.Style.Alignment.Vertical =
+                XLAlignmentVerticalValues.Center;
 
             title.Style.Alignment.Indent = 1;
 
             ws.Row(2).Height = 25;
             ws.Row(3).Height = 20;
 
+            // =========================================================
+            // 8. GENERATED DATE
+            // =========================================================
+
             ws.Range(4, 2, 4, maxLastColumn).Merge();
 
-            ws.Cell(4, 2).Value = $"GENERATED: {DateTime.Now:dd MMM yyyy HH:mm}";
+            ws.Cell(4, 2).Value =
+                $"GENERATED: {DateTime.Now:dd MMM yyyy HH:mm}";
 
-            ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontColor = Palette.Grey;
+            ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontColor =
+                Palette.Grey;
 
             ws.Range(4, 2, 4, maxLastColumn).Style.Font.Italic = true;
+
             ws.Range(4, 2, 4, maxLastColumn).Style.Font.FontSize = 9;
 
             // =========================================================
-            // DEPARTMENT-WISE SIDE-BY-SIDE SUMMARY
+            // 9. DEPARTMENT-WISE THREE TABLE SUMMARY
             // =========================================================
 
             int currentRow = 6;
 
             foreach (var department in departments)
             {
+                // -----------------------------------------------------
+                // HES DOWNLOADED DATA
+                // -----------------------------------------------------
+
                 var departmentDownloaded = downloadedRecords
-                    .Where(x => string.Equals(string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
-                    .Select(x => (Department: x.Department, MeterMake: x.MeterMake, Cycle: x.Cycle))
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
                     .ToList();
+
+                // -----------------------------------------------------
+                // HES FAILED + CMRI DATA
+                // -----------------------------------------------------
 
                 var departmentFailed = failedRecords
-                    .Where(x => string.Equals(string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim(), department, StringComparison.OrdinalIgnoreCase))
-                    .Select(x => (Department: x.Department, MeterMake: x.MeterMake, Cycle: x.Cycle))
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
-                // Calculate downloaded table position.
-                int downloadCycles = Math.Max(1, departmentDownloaded
-                        .Select(x => string.IsNullOrWhiteSpace(x.Cycle) ? "Unassigned" : x.Cycle.Trim())
+                // -----------------------------------------------------
+                // CMRI ONLY DATA
+                // -----------------------------------------------------
+
+                var departmentCmri = cmriRecords
+                    .Where(x => string.Equals(
+                        x.Department,
+                        department,
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                // -----------------------------------------------------
+                // CALCULATE HES DOWNLOADED TABLE POSITION
+                // -----------------------------------------------------
+
+                int downloadCycles = Math.Max(
+                    1,
+                    departmentDownloaded
+                        .Select(x => x.Cycle)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .Count()
                 );
 
                 int downloadLastColumn = 2 + downloadCycles + 2;
 
-                // Exactly ONE blank column between both tables.
+                // -----------------------------------------------------
+                // CALCULATE HES FAILED TABLE POSITION
+                // -----------------------------------------------------
+
                 int failedStartColumn = downloadLastColumn + 2;
 
-                // LEFT: DOWNLOADED
-                int downloadedEndRow = WriteDepartmentWiseCycleTable(ws, currentRow, 2, department, "HES DOWNLOADED", departmentDownloaded, Palette.Green, Palette.LightGreen);
+                int failedCycles = Math.Max(
+                    1,
+                    departmentFailed
+                        .Select(x => x.Cycle)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count()
+                );
 
-                // RIGHT: FAILED
-                int failedEndRow = WriteDepartmentWiseCycleTable(ws, currentRow, failedStartColumn, department, "HES FAILED", departmentFailed, Palette.Red, Palette.LightRed);
+                int failedLastColumn = failedStartColumn + failedCycles + 2;
 
-                // Move to next department after the taller table.
-                currentRow = Math.Max(downloadedEndRow, failedEndRow) + 3;
+                // -----------------------------------------------------
+                // CALCULATE CMRI TABLE POSITION
+                // -----------------------------------------------------
+
+                int cmriStartColumn = failedLastColumn + 2;
+
+                // -----------------------------------------------------
+                // TABLE 1: HES DOWNLOADED
+                // -----------------------------------------------------
+
+                int downloadedEndRow = WriteDepartmentWiseCycleTable(
+                    ws,
+                    currentRow,
+                    2,
+                    department,
+                    "HES DOWNLOADED",
+                    departmentDownloaded,
+                    Palette.Green,
+                    Palette.LightGreen
+                );
+
+                // -----------------------------------------------------
+                // TABLE 2: HES FAILED + CMRI
+                // -----------------------------------------------------
+
+                int failedEndRow = WriteDepartmentWiseCycleTable(
+                    ws,
+                    currentRow,
+                    failedStartColumn,
+                    department,
+                    "HES FAILED + CMRI",
+                    departmentFailed,
+                    Palette.Red,
+                    Palette.LightRed
+                );
+
+                // -----------------------------------------------------
+                // TABLE 3: CMRI DOWNLOADED SEPARATELY
+                // -----------------------------------------------------
+
+                int cmriEndRow = WriteDepartmentWiseCycleTable(
+                    ws,
+                    currentRow,
+                    cmriStartColumn,
+                    department,
+                    "CMRI DOWNLOADED",
+                    departmentCmri,
+                    Palette.Orange,
+                    Palette.LightOrange
+                );
+
+                // -----------------------------------------------------
+                // MOVE TO NEXT DEPARTMENT
+                // USE TALLEST TABLE TO AVOID OVERLAPPING
+                // -----------------------------------------------------
+
+                currentRow = Math.Max(
+                    downloadedEndRow,
+                    Math.Max(failedEndRow, cmriEndRow)
+                ) + 3;
             }
 
             // =========================================================
-            // FINAL FORMATTING
+            // 10. FINAL FORMATTING
             // =========================================================
 
             var usedRange = ws.RangeUsed();
@@ -785,11 +993,15 @@ namespace SmartMeterReadingDash.Services
             {
                 usedRange.Style.Font.FontName = BodyFont;
 
-                usedRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                usedRange.Style.Alignment.Vertical =
+                    XLAlignmentVerticalValues.Center;
             }
 
             ws.SheetView.FreezeRows(4);
         }
+
+
+
 
 
         // =============================================================
