@@ -366,7 +366,6 @@ namespace SmartMeterReadingDash.Services
                     "HES DOWNLOADED",
                     "HES FAILED",
                     "CMRI DOWNLOAD COUNT",
-                    "CMRI DOWNLOAD %",
                     "TOTAL COUNT",
                     "TOTAL DOWNLOAD %"
                 });
@@ -398,54 +397,56 @@ namespace SmartMeterReadingDash.Services
                     ? "Unassigned"
                     : item.Department.Trim();
 
-                int departmentCmriCount = cmriCountsByDepartment.TryGetValue(departmentKey, out int cmriCount)
-                    ? cmriCount
+                int departmentCmriCount =
+                    cmriCountsByDepartment.TryGetValue(
+                        departmentKey, out int cmriCount)
+                            ? cmriCount
+                            : 0;
+
+                int hesDownloaded = item.HesDownload;
+                int hesFailed = item.Failed;
+
+                // Total population
+                int departmentTotalCount = hesDownloaded + hesFailed;
+
+                // Combined successful downloads
+                int combinedDownloaded = hesDownloaded + departmentCmriCount;
+
+                // Combined download percentage
+                double totalDownloadPercentage = departmentTotalCount > 0
+                    ? (double)combinedDownloaded / departmentTotalCount
                     : 0;
 
-                int combinedDepartmentFailed = item.Failed ;
-                int departmentTotalCount = item.HesDownload + combinedDepartmentFailed;
-
-                ws.Cell(brplDeptRow, 2).Value = string.IsNullOrWhiteSpace(item.Department)
-                    ? "Unassigned"
-                    : item.Department;
-
-                ws.Cell(brplDeptRow, 3).Value = item.HesDownload;
-                ws.Cell(brplDeptRow, 4).Value = combinedDepartmentFailed;
+                ws.Cell(brplDeptRow, 2).Value = departmentKey;
+                ws.Cell(brplDeptRow, 3).Value = hesDownloaded;
+                ws.Cell(brplDeptRow, 4).Value = hesFailed;
                 ws.Cell(brplDeptRow, 5).Value = departmentCmriCount;
-
-                // CMRI percentage is measured against the overall meter count.
-                ws.Cell(brplDeptRow, 6).Value = totalMeters > 0
-                    ? (double)departmentCmriCount / totalMeters
-                    : 0;
-
-                ws.Cell(brplDeptRow, 7).Value = departmentTotalCount;
-
-                ws.Cell(brplDeptRow, 8).Value = departmentTotalCount > 0
-                    ? (double)item.HesDownload / departmentTotalCount
-                    : 0;
+                ws.Cell(brplDeptRow, 6).Value = departmentTotalCount;
+                ws.Cell(brplDeptRow, 7).Value = totalDownloadPercentage;
 
                 brplDeptRow++;
             }
 
-            // Include CMRI-only departments too, even when they have no HES summary row.
-            var existingDepartmentNames = new HashSet<string>(brplDepartment.Select(x => string.IsNullOrWhiteSpace(x.Department) ? "Unassigned" : x.Department.Trim()), StringComparer.OrdinalIgnoreCase);
+            // Include CMRI-only departments
+            var existingDepartmentNames = new HashSet<string>(
+                brplDepartment.Select(x =>
+                    string.IsNullOrWhiteSpace(x.Department)
+                        ? "Unassigned"
+                        : x.Department.Trim()),
+                StringComparer.OrdinalIgnoreCase);
 
             foreach (var cmriDepartment in cmriCountsByDepartment.OrderBy(x => x.Key))
             {
                 if (existingDepartmentNames.Contains(cmriDepartment.Key))
-                {
                     continue;
-                }
 
                 ws.Cell(brplDeptRow, 2).Value = cmriDepartment.Key;
                 ws.Cell(brplDeptRow, 3).Value = 0;
-                ws.Cell(brplDeptRow, 4).Value = cmriDepartment.Value;
+                ws.Cell(brplDeptRow, 4).Value = 0;
                 ws.Cell(brplDeptRow, 5).Value = cmriDepartment.Value;
-                ws.Cell(brplDeptRow, 6).Value = totalMeters > 0
-                    ? (double)cmriDepartment.Value / totalMeters
-                    : 0;
-                ws.Cell(brplDeptRow, 7).Value = cmriDepartment.Value;
-                ws.Cell(brplDeptRow, 8).Value = 0;
+                ws.Cell(brplDeptRow, 6).Value = 0;
+                ws.Cell(brplDeptRow, 7).Value = 0;
+
                 brplDeptRow++;
             }
 
@@ -498,27 +499,15 @@ namespace SmartMeterReadingDash.Services
 
             if (departmentEndRow >= tableHeaderRow + 1)
             {
-                StyleModernTable(ws, tableHeaderRow, departmentEndRow, 2, 8);
+                StyleModernTable(ws, tableHeaderRow, departmentEndRow, 2, 7);
 
-                ws.Range(tableHeaderRow + 1, 6, departmentEndRow, 6)
-                    .Style
-                    .NumberFormat
-                    .Format = "0.0%";
+                // Count columns
+                ws.Range(tableHeaderRow + 1, 3, departmentEndRow, 6)
+                    .Style.NumberFormat.Format = "#,##0";
 
-                ws.Range(tableHeaderRow + 1, 8, departmentEndRow, 8)
-                    .Style
-                    .NumberFormat
-                    .Format = "0.0%";
-
-                ws.Range(tableHeaderRow + 1, 3, departmentEndRow, 5)
-                    .Style
-                    .NumberFormat
-                    .Format = "#,##0";
-
+                // Only total download percentage
                 ws.Range(tableHeaderRow + 1, 7, departmentEndRow, 7)
-                    .Style
-                    .NumberFormat
-                    .Format = "#,##0";
+                    .Style.NumberFormat.Format = "0.0%";
             }
 
             if (failureEndRow >= tableHeaderRow + 1)
